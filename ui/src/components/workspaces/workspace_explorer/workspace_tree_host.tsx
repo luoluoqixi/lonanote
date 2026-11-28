@@ -35,7 +35,7 @@ import {
   workspaceFile,
 } from "@/api/commands/workspace";
 import { detectWorkspaceFileKind, getFileMimeType, getFileName } from "@/api/common";
-import { isDesktop } from "@/api/common/platform";
+import { isDesktop, isWeb } from "@/api/common/platform";
 import {
   getDefaultWorkspaceEntryName,
   getWorkspaceEntryCreateParent,
@@ -684,7 +684,8 @@ export function WorkspaceTreeHost({
         <ContextMenu
           style={styles.root}
           items={menuItems("")}
-          triggerProps={{ style: styles.root }}
+          // 空白区域只监听上下文菜单；外层 Pressable 会吞掉树内的 mousedown。
+          triggerProps={{ style: styles.root, asChild: isWeb() ? true : undefined }}
           trigger={treeContent}
         />
       ) : (

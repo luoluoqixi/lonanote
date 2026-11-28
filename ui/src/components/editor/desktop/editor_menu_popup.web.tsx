@@ -72,7 +72,9 @@ export function EditorMenuPopup({ request, onDismiss }: EditorMenuPopupProps) {
       }}
       items={request.items}
       trigger={
-        <div
+        <button
+          type="button"
+          tabIndex={-1}
           aria-hidden
           style={{
             position: "fixed",
@@ -80,6 +82,8 @@ export function EditorMenuPopup({ request, onDismiss }: EditorMenuPopupProps) {
             top: request.y,
             width: 0,
             height: 0,
+            padding: 0,
+            border: 0,
             pointerEvents: "none",
           }}
         />

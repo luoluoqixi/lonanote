@@ -269,6 +269,33 @@ index a114410..faadadd 100644
    }
  
    override fun handleException(t: Throwable) {
+diff --git a/lib/module/TrueSheetBackground.js b/lib/module/TrueSheetBackground.js
+--- a/lib/module/TrueSheetBackground.js
++++ b/lib/module/TrueSheetBackground.js
+@@ -6,8 +6,8 @@ export const TrueSheetBackground = ({
+   background,
+   backgroundStyle
+ }) => /*#__PURE__*/_jsx(View, {
+-  pointerEvents: "none",
+   style: [StyleSheet.absoluteFill, {
++    pointerEvents: "none",
+     backgroundColor: StyleSheet.flatten(backgroundStyle)?.backgroundColor
+   }],
+   children: background
+diff --git a/src/TrueSheetBackground.tsx b/src/TrueSheetBackground.tsx
+--- a/src/TrueSheetBackground.tsx
++++ b/src/TrueSheetBackground.tsx
+@@ -6,9 +6,9 @@ export const TrueSheetBackground = ({
+   backgroundStyle,
+ }: Pick<TrueSheetProps, 'background' | 'backgroundStyle'>) => (
+   <View
+-    pointerEvents="none"
+     style={[
+       StyleSheet.absoluteFill,
++      { pointerEvents: 'none' },
+       { backgroundColor: StyleSheet.flatten(backgroundStyle)?.backgroundColor },
+     ]}
+   >
 diff --git a/android/src/main/java/com/lodev09/truesheet/TrueSheetViewManager.kt b/android/src/main/java/com/lodev09/truesheet/TrueSheetViewManager.kt
 index d3b9927..8d85a83 100644
 --- a/android/src/main/java/com/lodev09/truesheet/TrueSheetViewManager.kt

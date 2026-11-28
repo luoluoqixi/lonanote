@@ -152,7 +152,8 @@ function TreeNode({
                 setMenuOpen(true);
                 onFocus(row.path);
                 frozenItems.current = currentMenuItems;
-                suppressPress.current = true;
+                // Native 长按可能仍在进行；Web 点击不一定有对应的 onPressIn。
+                if (!isWeb()) suppressPress.current = true;
               }
             }}
             onOpenChange={(open) => {
@@ -171,7 +172,7 @@ function TreeNode({
                   suppressPress.current = false;
                 }}
                 onPress={(event) => {
-                  if (suppressPress.current || isSuppressingPress()) return;
+                  if (menuOpen || suppressPress.current || isSuppressingPress()) return;
                   const modifiers = event.nativeEvent as unknown as {
                     shiftKey?: boolean;
                     ctrlKey?: boolean;

@@ -109,10 +109,39 @@ mock.module(
 const { Tooltip } = await import("../node_modules/rn-ui-kit/src/core/components/ui/tooltip");
 const { ContextMenuHeroUI: ContextMenu } =
   await import("../node_modules/rn-ui-kit/src/core/components/ui/context_menu/context_menu_heroui");
-mock.module("rn-ui-kit", () => ({ Tooltip }));
+const { DropdownHeroUI: Dropdown } =
+  await import("../node_modules/rn-ui-kit/src/core/components/ui/dropdown/dropdown_heroui");
+const { createNativeMenuItems } =
+  await import("../node_modules/rn-ui-kit/src/core/components/ui/context_menu/native_menu_items");
+mock.module("rn-ui-kit", () => ({
+  ContextMenu,
+  Tooltip,
+  Dropdown,
+  Text: RNW.Text,
+  Spinner: () => null,
+  useUiTheme: () => ({}),
+  createNativeMenuItems,
+  useMenuConfig: () => ({ native: false }),
+}));
 mock.module("../src/api/common/platform", () => ({ isWeb: () => true }));
 const { FilePathTooltip } = await import("../src/components/files/file_path_tooltip");
+const { EditorMenuPopup } = await import("../src/components/editor/desktop/editor_menu_popup.web");
 const { createRoot } = await import("react-dom/client");
+mock.module("../src/api/commands/workspace", () => ({
+  workspaceFile: { nativePath: async () => null },
+}));
+mock.module("../src/hooks/layout", () => ({ useLayoutMode: () => ({ layoutMode: "desktop" }) }));
+mock.module("../src/hooks/workspace/use_workspace_resource_revision", () => ({
+  useWorkspaceResourceRevision: () => 0,
+}));
+mock.module("../src/components/workspaces/workspace_explorer/tree/tree_input", () =>
+  require("../src/components/workspaces/workspace_explorer/tree/tree_input.web"),
+);
+mock.module("../src/components/workspaces/workspace_explorer/tree/tree_drag_input", () => ({
+  TreeDragInput: ({ children }) => children,
+}));
+const { WorkspaceTree } =
+  await import("../src/components/workspaces/workspace_explorer/tree/tree");
 
 const diagnostics: string[] = [];
 const originalError = console.error.bind(console);
@@ -169,7 +198,7 @@ async function renderPressable(role: "treeitem" | "tab", disabled = false, withM
           <ContextMenu
             native={false}
             trigger={target}
-            triggerProps={{ asChild: true }}
+            triggerProps={role === "tab" ? { asChild: true } : undefined}
             items={[{ value: "close", label: "关闭测试标签" }]}
           />
         ) : (
@@ -208,15 +237,77 @@ async function mousePress(target: Element) {
   }
 }
 
-// 此用例必须首先运行；旧适配会吞掉首个 mousedown，正好复现空 Touch Bank。
-test("文件行首次普通左键按下和抬起均到达 RNW，打开一次且无 touch history 警告", async () => {
-  const probe = await renderPressable("treeitem");
-  await mousePress(probe.target);
-  expect(probe.reachedDocument).toEqual(["mousedown", "mouseup"]);
-  expect(probe.lifecycle).toEqual(["in", "out", "press"]);
-  expect(diagnostics.filter((message) => /Cannot record touch|Touch Bank:/.test(message))).toEqual(
-    [],
-  );
+// 必须先于其他鼠标测试，确保首次展开前 RNW 的 Touch Bank 为空。
+test("文件树第一次展开无 touch history 警告，行菜单关闭后仍可点整行和箭头", async () => {
+  const mount = document.createElement("div");
+  document.body.append(mount);
+  root = createRoot(mount);
+  function Explorer() {
+    const [expanded, setExpanded] = React.useState(false);
+    return (
+      <WorkspaceTree
+        workspaceId="workspace"
+        epoch={0}
+        rows={[{
+          kind: "node", key: "assets", path: "assets", parentPath: "", depth: 0, isLoading: false,
+          entry: { path: "assets", fileType: "directory", createTime: null, lastModifiedTime: null, size: null },
+        }]}
+        expandedPaths={expanded ? ["assets"] : []}
+        selectedPaths={[]}
+        focusedPath={null}
+        selectionMode={false}
+        onSelect={() => undefined}
+        onFocus={() => undefined}
+        onExpandedChange={async (_path, next) => setExpanded(next)}
+        onCollapseAll={() => undefined}
+        onActivate={() => setExpanded((value) => !value)}
+        onRetry={() => undefined}
+        menuItems={() => [{ value: "copy", label: "复制" }]}
+      />
+    );
+  }
+  await act(() => root!.render(
+    <ContextMenu
+      native={false}
+      triggerProps={{ asChild: true }}
+      trigger={<RNW.View testID="tree-blank"><Explorer /></RNW.View>}
+      items={[{ value: "new", label: "新建" }]}
+    />,
+  ));
+  const row = mount.querySelector('[role="treeitem"]')!;
+  const documentMouse: string[] = [];
+  for (const type of ["mousedown", "mouseup"]) {
+    const record = () => documentMouse.push(type);
+    document.addEventListener(type, record);
+    listeners.push(() => document.removeEventListener(type, record));
+  }
+  await mousePress(row.querySelector('[aria-label="展开 assets"]')!);
+  expect(diagnostics.filter((message) => /Cannot record touch|Touch Bank:/.test(message))).toEqual([]);
+  expect(documentMouse).toEqual(["mousedown", "mouseup"]);
+  expect(row.querySelector('[aria-label="折叠 assets"]')).not.toBeNull();
+  await mousePress(row.querySelector('[aria-label="折叠 assets"]')!);
+  await act(() => row.dispatchEvent(new win.MouseEvent("contextmenu", {
+    bubbles: true, cancelable: true, button: 2,
+  })));
+  const menu = document.querySelector('[role="menu"]')!;
+  expect(menu.textContent).toContain("复制");
+  await act(() => menu.dispatchEvent(new win.KeyboardEvent("keydown", {
+    bubbles: true, cancelable: true, key: "Escape",
+  })));
+  expect(document.querySelector('[role="menu"]')).toBeNull();
+  await act(() => row.dispatchEvent(new win.MouseEvent("click", {
+    bubbles: true, cancelable: true, button: 0, detail: 1,
+  })));
+  expect(row.querySelector('[aria-label="折叠 assets"]')).not.toBeNull();
+  await mousePress(row.querySelector('[aria-label="折叠 assets"]')!);
+  expect(row.querySelector('[aria-label="展开 assets"]')).not.toBeNull();
+  await mousePress(row);
+  expect(row.querySelector('[aria-label="折叠 assets"]')).not.toBeNull();
+  const blank = mount.querySelector('[data-testid="tree-blank"]')!;
+  await act(() => blank.dispatchEvent(new win.MouseEvent("contextmenu", {
+    bubbles: true, cancelable: true, button: 2,
+  })));
+  expect(document.querySelector('[role="menu"]')?.textContent).toContain("新建");
 });
 
 test("真实标签组合保留左键生命周期，并能通过右键打开应用菜单", async () => {
@@ -284,4 +375,28 @@ test("路径提示不干扰真实 RNW touchstart/touchend 的打开动作", asyn
   expect(diagnostics.filter((message) => /Cannot record touch|Touch Bank:/.test(message))).toEqual(
     [],
   );
+});
+
+test("编辑器右键菜单按坐标呈现，定位锚点不产生 ARIA 警告或 Tab 站点", async () => {
+  const mount = document.createElement("div");
+  document.body.append(mount);
+  root = createRoot(mount);
+  await act(() =>
+    root!.render(
+      <EditorMenuPopup
+        request={{
+          sequence: 1,
+          x: 52,
+          y: 75,
+          items: [{ value: "copy", label: "复制" }],
+          isCurrent: () => true,
+        }}
+        onDismiss={() => undefined}
+      />,
+    ),
+  );
+  const anchor = mount.querySelector<HTMLElement>('[aria-hidden][style*="position: fixed"]')!;
+  expect(document.querySelector('[role="menu"]')?.textContent).toContain("复制");
+  expect(diagnostics.filter((message) => /<Pressable> child/.test(message))).toEqual([]);
+  expect([anchor.style.left, anchor.style.top, anchor.tabIndex]).toEqual(["52px", "75px", -1]);
 });
