@@ -55,6 +55,15 @@ export function GlobalSettingsPage({
   const uiPreferences = useUiPreferences();
   const error = globalSettingsError ?? uiPreferences.error;
   const isLoading = isGlobalSettingsLoading || uiPreferences.isLoading;
+  const autoSaveInterval = String(settings.editorDefaults.autoSaveIntervalSeconds);
+  const autoSaveIntervalOptions = AUTO_SAVE_INTERVAL_OPTIONS.some(
+    ({ value }) => value === autoSaveInterval,
+  )
+    ? AUTO_SAVE_INTERVAL_OPTIONS
+    : [
+        ...AUTO_SAVE_INTERVAL_OPTIONS,
+        { label: `${autoSaveInterval} 秒`, value: autoSaveInterval },
+      ].sort((a, b) => Number(a.value) - Number(b.value));
 
   return (
     <SettingsList style={{ flex: 1 }} tracksNavigationBarScrollEdge={tracksNavigationBarScrollEdge}>
@@ -290,9 +299,9 @@ export function GlobalSettingsPage({
                 ),
               );
             },
-            options: AUTO_SAVE_INTERVAL_OPTIONS,
+            options: autoSaveIntervalOptions,
             placeholder: "选择自动保存间隔",
-            value: String(settings.editorDefaults.autoSaveIntervalSeconds),
+            value: autoSaveInterval,
           }}
           title="自动保存间隔"
         />

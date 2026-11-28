@@ -287,7 +287,6 @@ export function DesktopEditorActions({
       <Dropdown
         items={items}
         contentProps={{ align: "end" }}
-        native={false}
         trigger={
           <Button
             aria-label="更多选项"

@@ -100,11 +100,15 @@ export function WorkspaceLocationSheet({
               title={`当前存储位置：${getStorageProviderLabel(item?.storage.providerId)}`}
               titleFontSize={desktop ? 13 : 14}
               subtitle={
-                <Text selectable className="text-xs leading-5 text-muted">
+                <Text
+                  selectable
+                  className="text-xs leading-5 text-muted"
+                  herouiWebProps={{ style: { overflowWrap: "anywhere" } }}
+                >
                   {location.currentPath}
                 </Text>
               }
-              value={
+              trailing={
                 isDesktop() ? (
                   <Tooltip content="在文件管理器中显示">
                     <Button
