@@ -55,6 +55,22 @@ type Props = {
   menuItems(path: string): ContextMenuItemData[];
 };
 
+const FOLDER_SPINNER_DELAY_MS = 180;
+
+function FolderLoadingSpinner() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), FOLDER_SPINNER_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return visible ? (
+    <View style={styles.spinnerInset}>
+      <Spinner size="sm" />
+    </View>
+  ) : null;
+}
+
 function TreeNode({
   workspaceId,
   resourceRevision,
@@ -249,11 +265,7 @@ function TreeNode({
                     }
                   />
                 ) : null}
-                {folder && row.isLoading ? (
-                  <View style={styles.spinnerInset}>
-                    <Spinner size="sm" />
-                  </View>
-                ) : null}
+                {folder && row.isLoading ? <FolderLoadingSpinner /> : null}
               </Pressable>
             }
           />

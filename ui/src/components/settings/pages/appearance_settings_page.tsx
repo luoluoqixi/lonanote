@@ -8,6 +8,7 @@ import {
   NativeListItem,
   NativeListSection,
   NativeListSelectItem,
+  NativeListSwitchItem,
   Panel1,
   Preview,
   type SelectOption,
@@ -15,16 +16,13 @@ import {
   useUiTheme,
 } from "rn-ui-kit";
 
+import { resolveDesktopMenuBackend } from "@/api/common/desktop_menu_policy";
+import { isTauri, os } from "@/api/common/platform";
 import { fontSelectionName } from "@/fonts/font_selection";
 import { useLayoutMode } from "@/hooks/layout";
 import { useColorSchemeSettings, useUiPreferences } from "@/hooks/settings";
 import { useFontSettings } from "@/hooks/settings/use_font_settings";
-import type {
-  AccentColorSetting,
-  AppLayoutMode,
-  ColorSchemeSetting,
-  DesktopContextMenuStyle,
-} from "@/stores/ui";
+import type { AccentColorSetting, AppLayoutMode, ColorSchemeSetting } from "@/stores/ui";
 import {
   accentThemeNames,
   accentThemeSeeds,
@@ -59,6 +57,8 @@ export function AppearanceSettingsPage({
   const [isFontPickerOpen, setIsFontPickerOpen] = useState(false);
   const colorSchemeSettings = useColorSchemeSettings();
   const { layoutMode, setLayoutMode } = useLayoutMode();
+  const canUseNativeMenus =
+    layoutMode === "desktop" && isTauri() && resolveDesktopMenuBackend(os()) !== undefined;
   const uiPreferences = useUiPreferences();
   const error = colorSchemeSettings.error ?? uiPreferences.error;
   const isLoading = colorSchemeSettings.isLoading || uiPreferences.isLoading;
@@ -218,34 +218,29 @@ export function AppearanceSettingsPage({
         />
       </NativeListSection>
 
-      {layoutMode === "desktop" ? (
+      {canUseNativeMenus ? (
         <NativeListSection {...presentation.section} title="菜单">
-          <NativeListSelectItem
+          <NativeListSwitchItem
             {...presentation.item}
-            selectProps={{
-              ...presentation.select,
-              "aria-label": "桌面上下文菜单样式",
-              onValueChange: (nextValue: string | null) => {
-                if (nextValue !== "system" && nextValue !== "app") return;
+            title="原生菜单"
+            switchProps={{
+              ...presentation.switch,
+              accessibilityLabel: "原生菜单",
+              isSelected: uiPreferences.preferences.appearance.contextMenuStyle === "system",
+              isDisabled: isLoading,
+              onSelectedChange: (checked) => {
                 runSettingsAction(
                   "set desktop context menu style",
                   uiPreferences.updateAndSave((currentPreferences) => ({
                     ...currentPreferences,
                     appearance: {
                       ...currentPreferences.appearance,
-                      contextMenuStyle: nextValue as DesktopContextMenuStyle,
+                      contextMenuStyle: checked ? "system" : "app",
                     },
                   })),
                 );
               },
-              options: [
-                { label: "系统原生", value: "system" },
-                { label: "应用样式", value: "app" },
-              ],
-              placeholder: "选择菜单样式",
-              value: uiPreferences.preferences.appearance.contextMenuStyle,
             }}
-            title="上下文菜单样式"
           />
         </NativeListSection>
       ) : null}
