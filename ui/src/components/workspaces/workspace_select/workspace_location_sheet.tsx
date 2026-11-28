@@ -74,7 +74,7 @@ export function WorkspaceLocationSheet({
               </Text>
               <Popover
                 accessibilityLabel={mode === "rebind" ? "重新定位说明" : "迁移说明"}
-                content={hint}
+                content={<Text type="body-xs">{hint}</Text>}
                 contentProps={{
                   side: "bottom",
                   align: "start",

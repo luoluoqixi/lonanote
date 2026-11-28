@@ -265,15 +265,21 @@ unsafe extern "system" fn menu_bounds_subclass(
     bounds: usize,
 ) -> windows::Win32::Foundation::LRESULT {
     use windows::Win32::{
+        Foundation::LRESULT,
         Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITORINFO},
         UI::{
             Shell::{DefSubclassProc, RemoveWindowSubclass},
             WindowsAndMessaging::{
-                GetWindowRect, SWP_NOMOVE, SWP_NOSIZE, WINDOWPOS, WM_NCDESTROY,
-                WM_WINDOWPOSCHANGING,
+                GetWindowRect, SWP_NOMOVE, SWP_NOSIZE, WINDOWPOS, WM_MOUSEHWHEEL, WM_MOUSEWHEEL,
+                WM_NCDESTROY, WM_WINDOWPOSCHANGING,
             },
         },
     };
+    // WcPopup 收到滚轮消息会关闭菜单，在消息进入库的窗口过程之前拦截。
+    if matches!(message, WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
+        return LRESULT(0);
+    }
+
     let bounds = unsafe { &*(bounds as *const WindowsMenuBounds) };
     if message == WM_WINDOWPOSCHANGING && lparam.0 != 0 {
         // WINDOWPOS 来自系统的同步消息，仅在当前回调中访问；所有数值均为物理像素。
