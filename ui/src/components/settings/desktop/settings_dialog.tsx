@@ -1,7 +1,8 @@
 import { type ReactNode, Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import { Button, Dialog, NativeSheetStack, Text, useUiTheme } from "rn-ui-kit";
+import { Button, Dialog, NativeSheetStack, Tabs, Text, useUiTheme } from "rn-ui-kit";
 
+import { isWeb } from "@/api/common/platform";
 import { useUiPreferences } from "@/hooks/settings";
 import { useCurrentWorkspaceId } from "@/hooks/workspace/use_workspace_session";
 
@@ -95,101 +96,146 @@ export function DesktopSettingsDialog({
     ? selectedPage.id
     : (selectedPage?.parentId ?? desktopPages[0]?.id ?? "global");
   const SelectedPageComponent = selectedPage?.Component;
+  const navigationWidth = width < 720 ? 116 : 144;
+  const selectedContent = (
+    <>
+      {navigation.length > 1 ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 8 }}>
+          <Button variant="ghost" size="sm" onPress={back} accessibilityLabel="返回上一级设置">
+            返回
+          </Button>
+          <Text>{selectedPage?.title}</Text>
+        </View>
+      ) : null}
+      {SelectedPageComponent ? (
+        <Suspense fallback={null}>
+          <SelectedPageComponent
+            onNavigate={navigate}
+            onBack={back}
+            pageParams={location.params}
+            onOpenDebugSheet={() => {
+              setHasOpenedDebugSheet(true);
+              setIsDebugSheetOpen(true);
+            }}
+            onOpenGmSheet={() => {
+              setHasOpenedGmSheet(true);
+              setIsGmSheetOpen(true);
+            }}
+          />
+        </Suspense>
+      ) : null}
+    </>
+  );
 
   const content = (
     <View style={styles.root}>
-      <View style={styles.tabs}>
-        <ScrollView
-          style={[styles.navigation, { width: width < 720 ? 116 : 144 }]}
-          contentContainerStyle={styles.navigationContent}
-        >
-          <View
-            accessibilityRole="tablist"
-            accessibilityLabel="设置页面导航"
-            aria-orientation="vertical"
-            style={styles.list}
+      {isWeb() ? (
+        <Tabs
+          accessibilityLabel="设置页面导航"
+          variant="secondary"
+          value={selectedTabId}
+          onValueChange={(value) => {
+            const page = desktopPages.find(({ id }) => id === value);
+            if (page) setSelectedPageId(page.id);
+          }}
+          herouiWebProps={{
+            orientation: "vertical",
+            align: "start",
+            style: { flex: 1, minHeight: 0, gap: 16 },
+          }}
+          listProps={{ herouiWebProps: { style: { width: navigationWidth } } }}
+          triggerProps={{ herouiWebProps: { style: { height: 36 } } }}
+          contentProps={{
+            herouiWebProps: {
+              style: {
+                flex: 1,
+                minWidth: 0,
+                minHeight: 0,
+                display: "flex",
+                flexDirection: "column",
+                margin: 0,
+                padding: 0,
+                overflow: "hidden",
+              },
+            },
+          }}
+          items={desktopPages.map((page) => ({
+            value: page.id,
+            title: page.title,
+            titleClassName: "text-[13px]",
+            content: page.id === selectedTabId ? selectedContent : null,
+          }))}
+        />
+      ) : (
+        <View style={styles.tabs}>
+          <ScrollView
+            style={[styles.navigation, { width: navigationWidth }]}
+            contentContainerStyle={styles.navigationContent}
           >
-            {desktopPages.map((page) => (
-              <Button
-                key={page.id}
-                native={false}
-                variant="ghost"
-                size="sm"
-                accessibilityRole="tab"
-                accessibilityState={{ selected: selectedTabId === page.id }}
-                tabIndex={selectedTabId === page.id ? 0 : -1}
-                herouiWebProps={{
-                  id: `${tabGroupId}-${page.id}`,
-                  render: (props) => (
-                    <button
-                      {...props}
-                      role="tab"
-                      aria-controls={panelId}
-                      aria-selected={selectedTabId === page.id}
-                      tabIndex={selectedTabId === page.id ? 0 : -1}
-                    />
-                  ),
-                  ref: (element) => {
-                    tabRefs.current[page.id] = element;
-                  },
-                  onKeyDown: (event) => {
-                    const next = settingsTabTarget(
-                      desktopPages.map((page) => page.id),
-                      page.id,
-                      event.key,
-                    );
-                    if (!next) return;
-                    event.preventDefault();
-                    setSelectedPageId(next);
-                    tabRefs.current[next]?.focus();
-                  },
-                }}
-                onPress={() => setSelectedPageId(page.id)}
-                style={{
-                  ...styles.navigationItem,
-                  backgroundColor: selectedTabId === page.id ? theme.accent03 : undefined,
-                  borderBottomWidth: selectedTabId === page.id ? 2 : 0,
-                  borderBottomColor: theme.accent,
-                }}
-              >
-                <Text style={{ fontSize: 13 }}>{page.title}</Text>
-              </Button>
-            ))}
-          </View>
-        </ScrollView>
-        <View
-          nativeID={panelId}
-          role="tabpanel"
-          aria-labelledby={`${tabGroupId}-${selectedTabId}`}
-          style={styles.content}
-        >
-          {navigation.length > 1 ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 8 }}>
-              <Button variant="ghost" size="sm" onPress={back} accessibilityLabel="返回上一级设置">
-                返回
-              </Button>
-              <Text>{selectedPage?.title}</Text>
+            <View
+              accessibilityRole="tablist"
+              accessibilityLabel="设置页面导航"
+              aria-orientation="vertical"
+              style={styles.list}
+            >
+              {desktopPages.map((page) => (
+                <Button
+                  key={page.id}
+                  native={false}
+                  variant="ghost"
+                  size="sm"
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: selectedTabId === page.id }}
+                  tabIndex={selectedTabId === page.id ? 0 : -1}
+                  herouiWebProps={{
+                    id: `${tabGroupId}-${page.id}`,
+                    render: (props) => (
+                      <button
+                        {...props}
+                        role="tab"
+                        aria-controls={panelId}
+                        aria-selected={selectedTabId === page.id}
+                        tabIndex={selectedTabId === page.id ? 0 : -1}
+                      />
+                    ),
+                    ref: (element) => {
+                      tabRefs.current[page.id] = element;
+                    },
+                    onKeyDown: (event) => {
+                      const next = settingsTabTarget(
+                        desktopPages.map((page) => page.id),
+                        page.id,
+                        event.key,
+                      );
+                      if (!next) return;
+                      event.preventDefault();
+                      setSelectedPageId(next);
+                      tabRefs.current[next]?.focus();
+                    },
+                  }}
+                  onPress={() => setSelectedPageId(page.id)}
+                  style={{
+                    ...styles.navigationItem,
+                    backgroundColor: selectedTabId === page.id ? theme.accent03 : undefined,
+                    borderBottomWidth: selectedTabId === page.id ? 2 : 0,
+                    borderBottomColor: theme.accent,
+                  }}
+                >
+                  <Text style={{ fontSize: 13 }}>{page.title}</Text>
+                </Button>
+              ))}
             </View>
-          ) : null}
-          {SelectedPageComponent ? (
-            <Suspense fallback={null}>
-              <SelectedPageComponent
-                onNavigate={navigate}
-                onBack={back}
-                pageParams={location.params}
-                onOpenDebugSheet={() => {
-                  setHasOpenedDebugSheet(true);
-                  setIsDebugSheetOpen(true);
-                }}
-                onOpenGmSheet={() => {
-                  setHasOpenedGmSheet(true);
-                  setIsGmSheetOpen(true);
-                }}
-              />
-            </Suspense>
-          ) : null}
+          </ScrollView>
+          <View
+            nativeID={panelId}
+            role="tabpanel"
+            aria-labelledby={`${tabGroupId}-${selectedTabId}`}
+            style={styles.content}
+          >
+            {selectedContent}
+          </View>
         </View>
-      </View>
+      )}
       {hasOpenedDebugSheet ? (
         <Suspense fallback={null}>
           <RnUiKitDebugPanel
