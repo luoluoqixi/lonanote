@@ -1,10 +1,31 @@
+import { invoke } from "@tauri-apps/api/core";
 import { Menu } from "@tauri-apps/api/menu";
 import type { MenuAdapterSession, NativeMenuRequest } from "rn-ui-kit";
 
+import { createDesktopMenuItems } from "./desktop_menu_items";
 import { os } from "./platform";
 import { createTauriMenuOptions } from "./tauri_menu_items";
 import { serializeTauriMenuOperation } from "./tauri_menu_operations";
 import { resolveTauriMenuPosition } from "./tauri_menu_position";
+
+export async function showMacosAlignedDropdown({
+  items,
+  x,
+  y,
+  isCurrent = () => true,
+}: NativeMenuRequest): Promise<void> {
+  const { items: nativeItems, actions } = createDesktopMenuItems(items);
+  const id = await serializeTauriMenuOperation(() => {
+    if (!isCurrent()) return Promise.resolve(null);
+    return invoke<string | null>("show_macos_aligned_dropdown", {
+      items: nativeItems,
+      x,
+      y,
+      devicePixelRatio: window.devicePixelRatio || 1,
+    });
+  });
+  if (id && isCurrent()) await actions.get(id)?.();
+}
 
 /** Tauri popup 只确认已经显示；没有关闭事件时由 adapter session 持有资源。 */
 export async function openTauriContextMenu({

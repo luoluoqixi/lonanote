@@ -11,6 +11,10 @@ mod document_save_api;
 mod file_ownership_api;
 use document_save_api::*;
 mod invoke;
+#[cfg(target_os = "macos")]
+mod macos_menu_api;
+#[cfg(target_os = "macos")]
+use macos_menu_api::*;
 #[cfg(any(windows, target_os = "linux"))]
 mod wcpopup_menu_api;
 #[cfg(any(windows, target_os = "linux"))]
@@ -75,6 +79,8 @@ pub fn reg_commands(builder: Builder<tauri::Wry>) -> Builder<tauri::Wry> {
         resolve_system_font,
         invoke,
         invoke_async,
+        #[cfg(target_os = "macos")]
+        show_macos_aligned_dropdown,
         #[cfg(any(windows, target_os = "linux"))]
         show_wcpopup_context_menu,
         get_command_len,

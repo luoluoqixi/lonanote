@@ -59,6 +59,7 @@ wcpopup = { version = "=0.9.6", features = ["webview"] }
 # macos
 objc2 = { version = "0.6.5" }
 objc2-app-kit = { version = "0.3.2" }
+objc2-foundation = { version = "0.3.2" }
 
 # windows
 webview2-com = { version = "0.39.1" }
