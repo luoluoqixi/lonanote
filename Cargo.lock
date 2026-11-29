@@ -2813,6 +2813,7 @@ dependencies = [
  "futures",
  "ignore",
  "log",
+ "regex",
  "rfd",
  "rust-embed",
  "same-file",

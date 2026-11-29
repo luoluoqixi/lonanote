@@ -1,32 +1,60 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { memo, startTransition, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
-import { Button, NativeListItem, NativeListSection, SearchField, Text } from "rn-ui-kit";
+import {
+  Button,
+  NativeListItem,
+  NativeListNavigationItem,
+  NativeListSection,
+  SearchField,
+  Text,
+} from "rn-ui-kit";
+import type { NativeListItemBaseProps, NativeListSectionProps } from "rn-ui-kit";
 
+import type { LicenseSummary } from "@/api/commands/app/licenses";
 import { clipboard } from "@/api/commands/system";
-import { useLicenseText } from "@/hooks/settings/use_license_text";
+import { os } from "@/api/common";
+import {
+  loadAllLicenseText,
+  useLicenseDetail,
+  useLicenseList,
+} from "@/hooks/settings/use_license_text";
 import { useToast } from "@/hooks/ui";
 
-import { type LicenseEntry, licenseTextBlocks, parseLicenses } from "../licenses_model";
 import { SettingsList } from "../settings_list";
 import type { SettingsPageProps } from "../settings_metadata";
 import { useSettingsPresentation } from "../use_settings_presentation";
 
-function licenseSubtitle(entry: LicenseEntry) {
+const LICENSE_LIST_BATCH_SIZE = 24;
+
+function licenseSubtitle(entry: LicenseSummary) {
   return [entry.versions.join(", "), entry.licenses.join(" / ")].filter(Boolean).join(" · ");
 }
 
-function CopyLicensesButton({ text, label }: { text: string; label: string }) {
+function CopyLicensesButton({
+  getText,
+  label,
+}: {
+  getText?: () => string | Promise<string>;
+  label: string;
+}) {
   const { toast } = useToast();
+  const [copying, setCopying] = useState(false);
   return (
     <Button
       size="sm"
       variant="secondary"
-      disabled={!text}
-      onPress={() => {
-        void clipboard
-          .writeText(text)
-          .then(() => toast.info("已复制许可文本"))
-          .catch(() => toast.error("复制失败"));
+      disabled={!getText || copying}
+      onPress={async () => {
+        if (!getText || copying) return;
+        setCopying(true);
+        try {
+          await clipboard.writeText(await getText());
+          toast.info("已复制许可文本");
+        } catch {
+          toast.error("复制失败");
+        } finally {
+          setCopying(false);
+        }
       }}
     >
       {label}
@@ -34,58 +62,142 @@ function CopyLicensesButton({ text, label }: { text: string; label: string }) {
   );
 }
 
-function LicenseDetails({ entry, onBack }: { entry: LicenseEntry; onBack?: () => void }) {
-  const text = useMemo(() => entry.sections.join("\n\n"), [entry]);
-  const blocks = useMemo(() => licenseTextBlocks(text), [text]);
-  const subtitle = licenseSubtitle(entry);
-
+function LicenseDetails({
+  name,
+  paddingHorizontal = 0,
+  tracksNavigationBarScrollEdge = false,
+}: {
+  name?: string;
+  paddingHorizontal?: number;
+  tracksNavigationBarScrollEdge?: boolean;
+}) {
+  const { data: entry, error, loading } = useLicenseDetail(name);
+  const subtitle = entry && licenseSubtitle(entry);
+  const adjustsIosInsets = tracksNavigationBarScrollEdge && os() === "ios";
   return (
-    <View style={{ flex: 1, minHeight: 0, gap: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        {onBack ? (
-          <Button size="sm" variant="ghost" onPress={onBack}>
-            返回
-          </Button>
-        ) : null}
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text className="font-semibold">{entry.name}</Text>
-          {subtitle ? <Text className="text-muted">{subtitle}</Text> : null}
-        </View>
-        <CopyLicensesButton text={text} label="复制" />
-      </View>
-      <FlatList
-        data={blocks}
-        keyExtractor={(block) => block.id}
-        initialNumToRender={8}
-        maxToRenderPerBatch={8}
-        windowSize={5}
-        contentContainerStyle={{ paddingBottom: 16 }}
-        renderItem={({ item }) => (
-          <Text selectable className="whitespace-pre-wrap" style={{ fontSize: 12, lineHeight: 20 }}>
-            {item.text}
+    <FlatList
+      key={name}
+      testID="license-details-scroll"
+      style={{ flex: 1, minHeight: 0 }}
+      data={entry?.blocks}
+      keyExtractor={(_block, index) => String(index)}
+      initialNumToRender={8}
+      maxToRenderPerBatch={8}
+      windowSize={5}
+      contentInsetAdjustmentBehavior={adjustsIosInsets ? "automatic" : undefined}
+      automaticallyAdjustsScrollIndicatorInsets={adjustsIosInsets ? true : undefined}
+      contentContainerStyle={{ paddingHorizontal, paddingVertical: 16 }}
+      ListHeaderComponent={
+        entry ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text className="font-semibold">{entry.name}</Text>
+              {subtitle ? <Text className="text-muted">{subtitle}</Text> : null}
+            </View>
+            <CopyLicensesButton getText={() => entry.blocks.join("")} label="复制" />
+          </View>
+        ) : (
+          <Text className="text-muted">
+            {error ?? (loading ? "正在读取开源许可…" : "找不到此许可")}
           </Text>
-        )}
-      />
-    </View>
+        )
+      }
+      renderItem={({ item }) => (
+        <Text selectable className="whitespace-pre-wrap" style={{ fontSize: 12, lineHeight: 20 }}>
+          {item}
+        </Text>
+      )}
+    />
   );
 }
 
-export function LicenseDetailsSettingsPage({ pageParams }: SettingsPageProps) {
-  const { text, error, loading } = useLicenseText();
-  const entry = useMemo(
-    () => parseLicenses(text).find((license) => license.name === pageParams?.name),
-    [text, pageParams?.name],
-  );
+export function LicenseDetailsSettingsPage({
+  pageParams,
+  tracksNavigationBarScrollEdge,
+}: SettingsPageProps) {
   return (
-    <View style={{ flex: 1, padding: 16 }}>
-      {entry ? (
-        <LicenseDetails entry={entry} />
-      ) : (
-        <Text className="text-muted">
-          {error ?? (loading ? "正在读取开源许可…" : "找不到此许可")}
-        </Text>
-      )}
-    </View>
+    <LicenseDetails
+      name={pageParams?.name}
+      paddingHorizontal={16}
+      tracksNavigationBarScrollEdge={tracksNavigationBarScrollEdge}
+    />
+  );
+}
+
+function LicenseListRowContent({
+  entry,
+  itemStyle,
+  onNavigate,
+  onSelect,
+}: {
+  entry: LicenseSummary;
+  itemStyle: Partial<NativeListItemBaseProps>;
+  onNavigate: SettingsPageProps["onNavigate"];
+  onSelect: (name: string) => void;
+}) {
+  const Item = onNavigate ? NativeListNavigationItem : NativeListItem;
+  return (
+    <Item
+      {...itemStyle}
+      title={entry.name}
+      subtitle={licenseSubtitle(entry) || undefined}
+      chevron
+      onPress={() => {
+        if (onNavigate) onNavigate("licenseDetails", { name: entry.name });
+        else onSelect(entry.name);
+      }}
+    />
+  );
+}
+
+const LicenseListRow = memo(LicenseListRowContent);
+
+function LicenseList({
+  entries,
+  itemStyle,
+  sectionStyle,
+  paused,
+  onNavigate,
+  onSelect,
+  tracksNavigationBarScrollEdge,
+}: {
+  entries: LicenseSummary[];
+  itemStyle: Partial<NativeListItemBaseProps>;
+  sectionStyle: Partial<NativeListSectionProps>;
+  paused: boolean;
+  onNavigate: SettingsPageProps["onNavigate"];
+  onSelect: (name: string) => void;
+  tracksNavigationBarScrollEdge: boolean;
+}) {
+  const [progress, setProgress] = useState<{ entries: LicenseSummary[]; count: number }>();
+  const count = progress?.entries === entries ? progress.count : LICENSE_LIST_BATCH_SIZE;
+
+  useEffect(() => {
+    if (paused || count >= entries.length) return;
+    const frame = requestAnimationFrame(() => {
+      startTransition(() => setProgress({ entries, count: count + LICENSE_LIST_BATCH_SIZE }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [count, entries, paused]);
+
+  return (
+    <SettingsList
+      style={{ flex: 1 }}
+      tracksNavigationBarScrollEdge={tracksNavigationBarScrollEdge}
+      keyboardShouldPersistTaps="handled"
+    >
+      <NativeListSection {...sectionStyle}>
+        {entries.slice(0, count).map((entry) => (
+          <LicenseListRow
+            key={entry.name}
+            entry={entry}
+            itemStyle={itemStyle}
+            onNavigate={onNavigate}
+            onSelect={onSelect}
+          />
+        ))}
+      </NativeListSection>
+    </SettingsList>
   );
 }
 
@@ -94,14 +206,13 @@ export function LicensesSettingsPage({
   tracksNavigationBarScrollEdge = false,
 }: SettingsPageProps = {}) {
   const presentation = useSettingsPresentation();
-  const { text, error, loading } = useLicenseText();
+  const { data: entries, error, loading } = useLicenseList();
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<LicenseEntry | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const filter = useDeferredValue(query.trim().toLowerCase());
-  const entries = useMemo(() => parseLicenses(text), [text]);
   const visibleEntries = useMemo(
     () =>
-      entries.filter(
+      (entries ?? []).filter(
         (entry) =>
           !filter || `${entry.name} ${licenseSubtitle(entry)}`.toLowerCase().includes(filter),
       ),
@@ -117,6 +228,7 @@ export function LicensesSettingsPage({
             alignItems: "center",
             gap: 8,
             paddingHorizontal: presentation.desktop ? 0 : 16,
+            paddingTop: presentation.desktop ? 0 : 8,
             paddingBottom: 8,
           }}
         >
@@ -129,37 +241,39 @@ export function LicensesSettingsPage({
               inputProps={{ herouiNativeProps: { autoCapitalize: "none", autoCorrect: false } }}
             />
           </View>
-          <CopyLicensesButton text={text} label="复制全部" />
+          {presentation.desktop ? (
+            <CopyLicensesButton
+              getText={entries ? loadAllLicenseText : undefined}
+              label="复制全部"
+            />
+          ) : null}
         </View>
         {visibleEntries.length === 0 ? (
           <Text className="text-muted" style={{ padding: 16 }}>
             {error ?? (loading ? "正在读取开源许可…" : filter ? "没有匹配的许可" : "暂无许可")}
           </Text>
         ) : (
-          <SettingsList
-            style={{ flex: 1 }}
+          <LicenseList
+            entries={visibleEntries}
+            itemStyle={presentation.item}
+            sectionStyle={presentation.section}
+            paused={selected !== null}
+            onNavigate={onNavigate}
+            onSelect={setSelected}
             tracksNavigationBarScrollEdge={tracksNavigationBarScrollEdge}
-            keyboardShouldPersistTaps="handled"
-          >
-            <NativeListSection {...presentation.section}>
-              {visibleEntries.map((entry) => (
-                <NativeListItem
-                  {...presentation.item}
-                  key={entry.name}
-                  title={entry.name}
-                  subtitle={licenseSubtitle(entry) || undefined}
-                  chevron
-                  onPress={() => {
-                    if (onNavigate) onNavigate("licenseDetails", { name: entry.name });
-                    else setSelected(entry);
-                  }}
-                />
-              ))}
-            </NativeListSection>
-          </SettingsList>
+          />
         )}
       </View>
-      {selected ? <LicenseDetails entry={selected} onBack={() => setSelected(null)} /> : null}
+      {selected ? (
+        <View style={{ flex: 1, minHeight: 0 }}>
+          <View style={{ alignSelf: "flex-start" }}>
+            <Button size="sm" variant="ghost" onPress={() => setSelected(null)}>
+              返回
+            </Button>
+          </View>
+          <LicenseDetails name={selected} />
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -36,10 +36,11 @@ ui/assets/licenses/ALL_LICENSES.txt 包含直接运行时依赖、显式登记�
 
 ## 展示与验证
 
-应用从离线 TXT 解析按名称排序的许可列表，支持搜索、查看单项原文与复制。详情中的长文本分段虚拟化。Metro 将 TXT 作为静态资源，Web/Tauri 读取资源 URL，Android/iOS 读取本地 asset。
+桌面和移动应用将同一份离线 TXT 嵌入 Rust Core。Rust 使用后台线程解析并缓存索引，页面退出时可取消加载。列表只读取按名称排序的摘要，详情单独读取对应项目的分段原文，复制全部时才读取完整 TXT。独立浏览器通过静态资源读取 TXT。
 
-许可测试集中在一个文件：
+在 ui 目录运行前端许可测试，在仓库根目录运行 Rust 许可测试。
 
 ```sh
 bun test ./tests/third_party.test.tsx
+cargo test -p lonanote-core --test licenses
 ```

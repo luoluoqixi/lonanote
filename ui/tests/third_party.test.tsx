@@ -9,6 +9,7 @@ import vm from "node:vm";
 import React, { act } from "react";
 
 import * as licensesModel from "../src/components/settings/licenses_model";
+import { settingsPageMetadata } from "../src/components/settings/settings_metadata";
 import { settingsNavigation } from "../src/components/settings/settings_navigation";
 import {
   cargoDependencies,
@@ -33,6 +34,9 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const { createRoot } = await import("react-dom/client");
   const rn = await import("react-native-web");
+  let desktop = true;
+  let routePage = "licenses";
+  let headerOptions: Record<string, unknown> | undefined;
   mock.module("react-native", () => rn);
   mock.module("rn-ui-kit", () => ({
     Text: rn.Text,
@@ -49,6 +53,12 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
         <span>{subtitle}</span>
       </button>
     ),
+    NativeListNavigationItem: ({ title, subtitle, onPress }) => (
+      <button data-retains-navigation-selection onClick={onPress}>
+        <span>{title}</span>
+        <span>{subtitle}</span>
+      </button>
+    ),
     NativeListSection: ({ children }) => <section>{children}</section>,
     Button: ({ onPress, children, ...props }) => (
       <rn.Pressable accessibilityRole="button" onPress={onPress} {...props}>
@@ -58,8 +68,25 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
   }));
   mock.module("../src/components/settings/settings_list", () => ({ SettingsList: rn.ScrollView }));
   mock.module("../src/components/settings/use_settings_presentation", () => ({
-    useSettingsPresentation: () => ({ desktop: true, item: {}, section: {} }),
+    useSettingsPresentation: () => ({ desktop, item: {}, section: {} }),
   }));
+  mock.module("expo-router", () => ({
+    Redirect: () => null,
+    Stack: {
+      Screen: ({ options }) => {
+        headerOptions = options;
+        return null;
+      },
+    },
+    useRouter: () => ({}),
+    useLocalSearchParams: () => ({ page: routePage, name: "Zeta" }),
+  }));
+  mock.module("../src/api/common", () => ({ os: () => "ios" }));
+  mock.module("../src/hooks/settings", () => ({
+    useAppBackgroundColors: () => ({ screen: "#f2f2f7" }),
+    useUiPreferences: () => ({ preferences: { developer: { optionsEnabled: false } } }),
+  }));
+  mock.module("../src/hooks/workspace", () => ({ useCurrentWorkspaceId: () => null }));
   const zeta =
     "===== Zeta =====\nnpm: Zeta 2.0.0 (MIT)\n\nCopyright Example\r\n<script>text only</script>";
   const all =
@@ -67,7 +94,11 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
   let copied = "",
     failCopy = false,
     error: string | null = null,
-    licenseText = all;
+    licenseText = all,
+    licenseEntries = await licensesModel.parseLicenses(all);
+  const allEntries = licenseEntries;
+  let pendingLoad: AbortSignal | undefined;
+  let delayLoad = false;
   const messages: string[] = [];
   mock.module("../src/api/commands/system", () => ({
     clipboard: {
@@ -80,15 +111,34 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
   mock.module("../src/hooks/ui", () => ({
     useToast: () => ({ toast: { info: (m) => messages.push(m), error: (m) => messages.push(m) } }),
   }));
-  mock.module("../src/hooks/settings/use_license_text", () => ({
-    useLicenseText: () => ({
-      text: error ? "" : licenseText,
-      error,
-      loading: false,
+  mock.module("../src/hooks/settings/license_text_data", () => ({
+    licenseSource: {
+      async list(signal: AbortSignal) {
+        if (delayLoad) {
+          pendingLoad = signal;
+          await new Promise<void>((_, reject) => {
+            signal.addEventListener("abort", () => reject(new Error("cancelled")), { once: true });
+          });
+        }
+        if (error) throw new Error(error);
+        return licenseEntries.map(({ name, versions, licenses }) => ({ name, versions, licenses }));
+      },
+      async detail(name: string) {
+        const entry = licenseEntries.find((item) => item.name === name);
+        return entry && { ...entry, blocks: [entry.sections.join("\n\n")] };
+      },
+      allText: async () => licenseText,
+    },
+  }));
+  const { LicenseDetailsSettingsPage, LicensesSettingsPage } =
+    await import("../src/components/settings/pages/licenses_settings_page");
+  mock.module("../src/components/settings/settings_config", () => ({
+    getSettingsPage: (id: string) => ({
+      ...settingsPageMetadata.find((page) => page.id === id),
+      Component: id === "licenses" ? LicensesSettingsPage : LicenseDetailsSettingsPage,
     }),
   }));
-  const { LicensesSettingsPage } =
-    await import("../src/components/settings/pages/licenses_settings_page");
+  const { MobileSettingsPage } = await import("../src/components/settings/mobile/settings_page");
   test("UI 显示排序后的可搜索列表，支持逐项查看、返回和复制原文", async () => {
     const host = document.createElement("div");
     document.body.append(host);
@@ -98,9 +148,9 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
         (node) => node.textContent === label,
       )!;
     const click = (element: Element) =>
-      act(() => element.dispatchEvent(new win.MouseEvent("click", { bubbles: true })));
+      act(async () => element.dispatchEvent(new win.MouseEvent("click", { bubbles: true })));
     try {
-      await act(() => root.render(<LicensesSettingsPage />));
+      await act(async () => root.render(<LicensesSettingsPage />));
       expect(
         [...host.querySelectorAll("section button span:first-child")].map(
           (node) => node.textContent,
@@ -126,8 +176,9 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
       expect(messages).toEqual(["复制失败"]);
       await click(button("返回"));
       expect(host.querySelector("input")?.value).toBe("mIt");
+      expect(host.querySelector("[data-retains-navigation-selection]")).toBeNull();
       error = "读取开源许可失败";
-      await act(() => root.render(<LicensesSettingsPage />));
+      await act(async () => root.render(<LicensesSettingsPage key="reopened" />));
       expect(host.textContent).toContain(error);
     } finally {
       await act(() => root.unmount());
@@ -136,35 +187,128 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     }
   });
 
-  test("首次打开渲染全部项目，搜索能打开最后一项的许可详情", async () => {
+  test("许可页卸载时取消加载，重新进入可以正常显示列表", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    delayLoad = true;
+    try {
+      await act(async () => root.render(<LicensesSettingsPage />));
+      expect(host.textContent).toContain("正在读取开源许可");
+      expect(pendingLoad?.aborted).toBe(false);
+      await act(() => root.render(null));
+      expect(pendingLoad?.aborted).toBe(true);
+      delayLoad = false;
+      await act(async () => root.render(<LicensesSettingsPage />));
+      expect(host.querySelectorAll("section button")).toHaveLength(2);
+    } finally {
+      await act(() => root.unmount());
+      host.remove();
+      pendingLoad = undefined;
+      delayLoad = false;
+    }
+  });
+
+  test("长列表分批挂载，未挂载的许可也可以搜索和打开", async () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
     const visited: unknown[] = [];
-    licenseText = Array.from(
-      { length: 96 },
-      (_, index) =>
-        `===== dependency-${String(index).padStart(2, "0")} 1.0.0 =====\nCopyright Example`,
-    ).join("\n\n");
-    try {
-      await act(() =>
-        root.render(<LicensesSettingsPage onNavigate={(...args) => visited.push(args)} />),
-      );
-      expect(host.querySelectorAll("section button")).toHaveLength(96);
-      expect(host.textContent).toContain("dependency-95");
-      await act(() => {
+    const originalRequestFrame = globalThis.requestAnimationFrame;
+    const originalCancelFrame = globalThis.cancelAnimationFrame;
+    const frames = new Map<number, FrameRequestCallback>();
+    let frameId = 0;
+    const advanceFrame = async () => {
+      const callbacks = [...frames.values()];
+      frames.clear();
+      await act(() => callbacks.forEach((callback) => callback(performance.now())));
+    };
+    const searchFor = (query: string) =>
+      act(() => {
         const search = host.querySelector("input")!;
-        search.value = "dependency-95";
+        search.value = query;
         search.dispatchEvent(new win.Event("input", { bubbles: true }));
       });
+    const dependencyCount = 941;
+    licenseText = Array.from(
+      { length: dependencyCount },
+      (_, index) =>
+        `===== dependency-${String(index).padStart(3, "0")} 1.0.0 =====\nCopyright Example`,
+    ).join("\n\n");
+    licenseEntries = await licensesModel.parseLicenses(licenseText);
+    try {
+      globalThis.requestAnimationFrame = (callback) => {
+        frames.set(++frameId, callback);
+        return frameId;
+      };
+      globalThis.cancelAnimationFrame = (id) => {
+        frames.delete(id);
+      };
+      await act(async () =>
+        root.render(<LicensesSettingsPage onNavigate={(...args) => visited.push(args)} />),
+      );
+      const initialRowCount = host.querySelectorAll("section button").length;
+      expect(initialRowCount).toBeGreaterThan(0);
+      expect(initialRowCount).toBeLessThan(64);
+      expect(host.textContent).not.toContain("dependency-940");
+      const firstRow = host.querySelector("section button");
+      await advanceFrame();
+      expect(host.querySelectorAll("section button").length).toBeGreaterThan(initialRowCount);
+      expect(host.querySelector("section button")).toBe(firstRow);
+      await searchFor("dependency-940");
       const match = host.querySelector("section button")!;
-      expect(match.textContent).toContain("dependency-95");
+      expect(match.textContent).toContain("dependency-940");
+      expect(match.hasAttribute("data-retains-navigation-selection")).toBe(true);
       await act(() => match.dispatchEvent(new win.MouseEvent("click", { bubbles: true })));
-      expect(visited).toEqual([["licenseDetails", { name: "dependency-95" }]]);
+      expect(visited).toEqual([["licenseDetails", { name: "dependency-940" }]]);
+
+      await searchFor("");
+      expect(host.querySelectorAll("section button")).toHaveLength(initialRowCount);
+      for (let frame = 0; frame < dependencyCount && frames.size; frame++) await advanceFrame();
+      expect(host.querySelectorAll("section button")).toHaveLength(dependencyCount);
+      expect(host.textContent).toContain("dependency-940");
+
+      await searchFor("dependency-940");
+      await searchFor("");
+      expect(frames.size).toBeGreaterThan(0);
+      await act(() => root.render(null));
+      expect(frames.size).toBe(0);
     } finally {
       await act(() => root.unmount());
       host.remove();
       licenseText = all;
+      licenseEntries = allEntries;
+      globalThis.requestAnimationFrame = originalRequestFrame;
+      globalThis.cancelAnimationFrame = originalCancelFrame;
+    }
+  });
+
+  test("iOS 许可列表仅显示搜索框，详情使用页面级滚动和系统导航栏", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    desktop = false;
+    try {
+      await act(async () => root.render(<MobileSettingsPage />));
+      expect(headerOptions).toMatchObject({ headerShown: true, headerTransparent: false });
+      expect(host.querySelector('input[placeholder="搜索"]')).not.toBeNull();
+      expect(host.textContent).not.toContain("复制全部");
+      expect(host.querySelectorAll("section button")).toHaveLength(2);
+      routePage = "licenseDetails";
+      await act(async () => root.render(<MobileSettingsPage />));
+      expect(headerOptions).toMatchObject({ headerShown: true, title: "许可详情" });
+      expect(headerOptions).not.toHaveProperty("headerTransparent", false);
+      const scrollContent = host.querySelector('[data-testid="license-details-scroll"]');
+      expect(scrollContent).toBe(host.firstElementChild);
+      expect(scrollContent?.textContent).toContain("Copyright Example");
+      expect(scrollContent?.textContent).toContain("Zeta");
+      expect(scrollContent?.textContent).toContain("2.0.0 · MIT");
+      expect(scrollContent?.querySelector('[role="button"]')?.textContent).toBe("复制");
+    } finally {
+      await act(() => root.unmount());
+      host.remove();
+      desktop = true;
+      routePage = "licenses";
     }
   });
 } else {
@@ -367,24 +511,17 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     ).toBe("");
   });
 
-  mock.module("../src/hooks/settings/license_asset", () => ({
-    readLicenseAsset: async () => "Bundled TXT",
-  }));
-  const { createLicenseTextLoader, loadLicenseText } =
-    await import("../src/hooks/settings/license_text_data");
-  test("完整 TXT 延迟本地加载并缓存", async () => {
-    const first = loadLicenseText();
-    expect(loadLicenseText()).toBe(first);
-    expect(await first).toBe("Bundled TXT");
-  });
-  test("许可资源读取失败后允许重试", async () => {
-    let attempts = 0;
-    const load = createLicenseTextLoader(async () => {
-      if (++attempts === 1) throw new Error("failed");
-      return "retry";
-    });
-    await expect(load()).rejects.toThrow("failed");
-    expect(await load()).toBe("retry");
+  test("浏览器分批解析让出事件循环，取消后可重试", async () => {
+    const text = await readFile(
+      new URL("../assets/licenses/ALL_LICENSES.txt", import.meta.url),
+      "utf8",
+    );
+    const controller = new AbortController();
+    const pending = licensesModel.parseLicenses(text, controller.signal);
+    setTimeout(() => controller.abort(), 0);
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    const result = await licensesModel.parseLicenses(text);
+    expect(result.map((entry) => entry.name)).toContain("@codemirror/view");
   });
 
   test("长文本分段不丢原文，不拆开 emoji，空文本没有虚拟项", () => {
@@ -396,8 +533,8 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     expect(licensesModel.licenseTextBlocks("")).toEqual([]);
   });
 
-  test("从完整文本解析直接、分组和历史许可，按项目名排序并保留声明原文", () => {
-    const entries = licensesModel.parseLicenses(
+  test("从完整文本解析直接、分组和历史许可，按项目名排序并保留声明原文", async () => {
+    const entries = await licensesModel.parseLicenses(
       [
         "Third-Party Licenses",
         "===== Zeta =====\r\nnpm: Zeta 2.0.0 (MIT OR Apache-2.0)\r\n\r\nZeta original",
@@ -424,7 +561,7 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
       new URL("../assets/licenses/ALL_LICENSES.txt", import.meta.url),
       "utf8",
     );
-    const entries = licensesModel.parseLicenses(text);
+    const entries = await licensesModel.parseLicenses(text);
     expect(entries.length).toBeGreaterThan(600);
     for (const [name, version] of [
       ["@codemirror/view", "6.38.1"],

@@ -1,5 +1,11 @@
 import { useRef, useState } from "react";
-import { NativeListItem, NativeListSection, isIos15, triggerNativeHaptics } from "rn-ui-kit";
+import {
+  NativeListItem,
+  NativeListNavigationItem,
+  NativeListSection,
+  isIos15,
+  triggerNativeHaptics,
+} from "rn-ui-kit";
 
 import { openExternalUrl } from "@/api/commands/utils";
 import { AdaptiveModal } from "@/components/common/adaptive_modal";
@@ -27,6 +33,8 @@ export function AboutSettingsPage({
   const { isLoaded, preferences, updateAndSave } = useUiPreferences();
   const { toast } = useToast();
   const [licensesOpen, setLicensesOpen] = useState(false);
+  const LicensesRow =
+    !presentation.desktop && onNavigate ? NativeListNavigationItem : NativeListItem;
 
   const handleVersionPress = () => {
     if (!isLoaded || unlockPendingRef.current) {
@@ -98,9 +106,9 @@ export function AboutSettingsPage({
         </NativeListSection>
 
         <NativeListSection {...presentation.section} title="相关链接">
-          <NativeListItem
+          <LicensesRow
             {...presentation.item}
-            title="全部开源许可"
+            title="开源许可"
             chevron
             onPress={() => {
               if (presentation.desktop) setLicensesOpen(true);
@@ -127,10 +135,10 @@ export function AboutSettingsPage({
           name="desktop-licenses"
           open={licensesOpen}
           onOpenChange={setLicensesOpen}
-          title="全部开源许可"
+          title="开源许可"
           dialogSize={{ height: 560, width: 720 }}
         >
-          <LicensesSettingsPage />
+          {licensesOpen ? <LicensesSettingsPage /> : null}
         </AdaptiveModal>
       ) : null}
     </>

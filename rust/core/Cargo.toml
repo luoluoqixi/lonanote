@@ -29,6 +29,7 @@ rust-embed = { workspace = true, features = ["debug-embed"] }
 sha2 = { workspace = true }
 uuid = { workspace = true }
 ignore = { workspace = true }
+regex = "1.12"
 alphanumeric-sort = { workspace = true }
 dunce = { workspace = true }
 

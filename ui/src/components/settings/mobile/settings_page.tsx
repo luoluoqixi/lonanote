@@ -1,13 +1,14 @@
 import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
 
 import { os } from "@/api/common";
-import { useUiPreferences } from "@/hooks/settings";
+import { useAppBackgroundColors, useUiPreferences } from "@/hooks/settings";
 import { useCurrentWorkspaceId } from "@/hooks/workspace";
 
 import { type SettingsPageId, getSettingsPage } from "../settings_config";
 
 export function MobileSettingsPage() {
   const router = useRouter();
+  const { screen: screenBackgroundColor } = useAppBackgroundColors();
   const { preferences } = useUiPreferences();
   const currentWorkspaceId = useCurrentWorkspaceId();
   const params = useLocalSearchParams<Record<string, string | string[]>>();
@@ -20,7 +21,6 @@ export function MobileSettingsPage() {
   const pageId = Array.isArray(page) ? page[0] : page;
   const pageConfig = getSettingsPage(pageId);
   const currentOs = os();
-  const tracksNavigationBarScrollEdge = currentOs === "ios" || currentOs === "android";
 
   if (
     !pageConfig ||
@@ -33,10 +33,23 @@ export function MobileSettingsPage() {
   }
 
   const PageComponent = pageConfig.Component;
+  const usesFixedHeader = currentOs === "ios" && pageConfig.id === "licenses";
+  const tracksNavigationBarScrollEdge =
+    (currentOs === "ios" && !usesFixedHeader) || currentOs === "android";
 
   return (
     <>
-      <Stack.Screen options={{ headerShown: true, title: pageConfig.title }} />
+      <Stack.Screen
+        options={{
+          headerShown: true,
+          title: pageConfig.title,
+          ...(usesFixedHeader && {
+            headerBlurEffect: "none",
+            headerStyle: { backgroundColor: screenBackgroundColor },
+            headerTransparent: false,
+          }),
+        }}
+      />
       <PageComponent
         pageParams={pageParams}
         onBack={() => router.back()}

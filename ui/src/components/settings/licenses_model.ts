@@ -63,7 +63,20 @@ function sectionPackages(heading: string, body: string) {
     : [{ name: label, versions: [] }];
 }
 
-export function parseLicenses(text: string): LicenseEntry[] {
+export function throwIfLicenseLoadAborted(signal?: AbortSignal) {
+  if (signal?.aborted) {
+    throw Object.assign(new Error("许可加载已取消"), { name: "AbortError" });
+  }
+}
+
+function yieldToEventLoop() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+export async function parseLicenses(text: string, signal?: AbortSignal): Promise<LicenseEntry[]> {
+  throwIfLicenseLoadAborted(signal);
+  await yieldToEventLoop();
+  throwIfLicenseLoadAborted(signal);
   const entries = new Map<
     string,
     {
@@ -73,15 +86,27 @@ export function parseLicenses(text: string): LicenseEntry[] {
       sections: Set<string>;
     }
   >();
-  const headings = [...text.matchAll(sectionHeading)];
-  for (const [index, heading] of headings.entries()) {
+  const headings = text.matchAll(sectionHeading);
+  let nextHeading = headings.next();
+  let sectionsInBatch = 0;
+  let batchStarted = performance.now();
+  while (!nextHeading.done) {
+    if (sectionsInBatch >= 64 || performance.now() - batchStarted >= 5) {
+      await yieldToEventLoop();
+      throwIfLicenseLoadAborted(signal);
+      sectionsInBatch = 0;
+      batchStarted = performance.now();
+    }
+    sectionsInBatch++;
+    const heading = nextHeading.value;
+    nextHeading = headings.next();
     const name = heading[1];
     if (
       name === "Additional Third-Party Notices" ||
       name === "Previously Collected Third-Party Notices"
     )
       continue;
-    const end = headings[index + 1]?.index ?? text.length;
+    const end = nextHeading.value?.index ?? text.length;
     const body = text.slice(heading.index + heading[0].length, end);
     if (!body.trim()) continue;
     const section = text.slice(heading.index, end).trimEnd();
@@ -103,8 +128,9 @@ export function parseLicenses(text: string): LicenseEntry[] {
       entry.sections.add(section);
     }
   }
+  const { compare } = new Intl.Collator("en", { sensitivity: "base" });
   return [...entries]
-    .sort(([left], [right]) => left.localeCompare(right, "en", { sensitivity: "base" }))
+    .sort(([left], [right]) => compare(left, right))
     .map(([name, { versions, declared, inferred, sections }]) => ({
       name,
       versions: [...versions].sort(),

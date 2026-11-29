@@ -1,31 +1,50 @@
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 
-import { loadLicenseText } from "./license_text_data";
+import { licenseSource } from "./license_text_data";
 
-type LicenseTextState = {
-  text: string;
+type LicenseResource<T> = {
+  data: T | null;
   error: string | null;
   loading: boolean;
 };
-export function useLicenseText() {
-  const [state, setState] = useState<LicenseTextState>({
-    text: "",
-    error: null,
-    loading: true,
-  });
+
+const loadingState = { data: null, error: null, loading: true };
+
+function useLicenseResource<T>(
+  load: (signal: AbortSignal, name?: string) => Promise<T>,
+  name?: string,
+): LicenseResource<T> {
+  const [result, setResult] = useState<{ name?: string; state: LicenseResource<T> }>();
   useEffect(() => {
-    let active = true;
-    loadLicenseText().then(
-      (text) => {
-        if (active) setState({ text, error: null, loading: false });
+    const controller = new AbortController();
+    const finish = (state: LicenseResource<T>) => {
+      if (!controller.signal.aborted) startTransition(() => setResult({ name, state }));
+    };
+    load(controller.signal, name).then(
+      (data) => {
+        finish({ data, error: null, loading: false });
       },
       () => {
-        if (active) setState({ text: "", error: "读取开源许可失败", loading: false });
+        finish({ data: null, error: "读取开源许可失败", loading: false });
       },
     );
-    return () => {
-      active = false;
-    };
-  }, []);
-  return state;
+    return () => controller.abort();
+  }, [load, name]);
+  return result && result.name === name ? result.state : loadingState;
+}
+
+function loadDetail(signal: AbortSignal, name?: string) {
+  return name ? licenseSource.detail(name, signal) : Promise.resolve(null);
+}
+
+export function useLicenseList() {
+  return useLicenseResource(licenseSource.list);
+}
+
+export function useLicenseDetail(name?: string) {
+  return useLicenseResource(loadDetail, name);
+}
+
+export function loadAllLicenseText() {
+  return licenseSource.allText();
 }

@@ -49,7 +49,7 @@ export const settingsPageMetadata: SettingsPageConfig[] = [
     desktopTab: false,
     id: "licenses",
     parentId: "about",
-    title: "全部开源许可",
+    title: "开源许可",
   },
   {
     desktopTab: false,
