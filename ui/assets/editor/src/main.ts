@@ -35,6 +35,7 @@ import {
 import { applyTextChange, normalizeEditorText, textChange } from "./bridge/text_change";
 import { ANDROID_SELECTION_BOTTOM_OFFSET, EDITOR_MESSAGE_DEDUPLICATION_LIMIT } from "./consts";
 import { installDesktopBackgroundFocus } from "./core/background_focus";
+import { desktopSlashMenu } from "./core/desktop_slash_menu";
 import { applyEditorFocusCommand } from "./core/focus_command";
 import { loadFont } from "./core/font_loading";
 import { createFontPresentation, fontFamilyStack } from "./core/font_presentation";
@@ -770,6 +771,7 @@ function initializeEditor(request: EditorBridgeRequest, payload: EditorInitializ
     filePath: payload.document.workspacePath ?? payload.document.fileName ?? undefined,
     readOnly: payload.document.readOnly || !payload.document.inputEnabled,
     extensions: [
+      ...(desktop ? desktopSlashMenu : []),
       // 由宿主统一描述 header、键盘、工具栏和底部面板遮挡的区域。
       // CodeMirror 会在点击、选区变化和输入时将光标保持在这些区域之外。
       EditorView.scrollMargins.of(() => {

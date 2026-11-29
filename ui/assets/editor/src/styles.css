@@ -108,6 +108,20 @@ html[data-platform="macos"] #editor {
   overflow: visible;
 }
 
+.cm-desktopSlashMenu .purrmd-slash-menu {
+  position: fixed !important;
+  top: var(--slash-menu-top, 0px) !important;
+  left: var(--slash-menu-left, 0px) !important;
+  max-width: calc(100% - 8px);
+  transform: translateY(var(--slash-menu-shift, 0%));
+  visibility: var(--slash-menu-visibility, hidden);
+}
+
+.cm-desktopSlashMenu .purrmd-slash-menu-content {
+  max-height: var(--slash-menu-content-height, 300px);
+  overscroll-behavior: contain;
+}
+
 .cm-editor:has(.cm-content:not(.cm-lineWrapping)) .cm-scroller {
   min-width: max-content;
 }
