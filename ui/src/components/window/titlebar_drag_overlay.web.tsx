@@ -12,19 +12,10 @@ type DragOverlayStyle = CSSProperties & {
   appRegion?: "drag" | "no-drag";
 };
 
-const dragOverlayStyle: DragOverlayStyle = {
+const appRegionStyle: DragOverlayStyle = {
   WebkitAppRegion: "drag",
   appRegion: "drag",
-  backgroundColor: "transparent",
-  left: 0,
-  // 拖拽层不能成为 WebView 的命中层，否则会吞掉标题栏下方控件的 pointer 事件。
-  // Tauri 仍会根据 data-tauri-drag-region 和 appRegion 识别拖拽区域。
   pointerEvents: "none",
-  position: "fixed",
-  right: 0,
-  top: 0,
-  userSelect: "none",
-  zIndex: TITLEBAR_DRAG_OVERLAY_Z_INDEX,
 };
 
 function TitleBarDragOverlay({
@@ -37,6 +28,7 @@ function TitleBarDragOverlay({
   const [mounted, setMounted] = useState(false);
   const desktop = isDesktop();
   const platform = os();
+  const mac = platform === "macos";
   const rightInset =
     reservedRight ??
     (platform === "windows" || platform === "linux" ? WINDOWS_CONTROL_AREA_WIDTH : 0);
@@ -52,12 +44,19 @@ function TitleBarDragOverlay({
   return createPortal(
     <div
       aria-hidden="true"
+      className={mac ? "macos-dialog-titlebar-drag-region" : undefined}
+      data-react-aria-top-layer={mac ? "" : undefined}
       data-tauri-drag-region=""
       style={{
-        ...dragOverlayStyle,
+        ...(mac ? {} : appRegionStyle),
+        backgroundColor: "transparent",
         height: TITLE_HEIGHT,
-        right: rightInset,
         left: reservedLeft,
+        position: "fixed",
+        right: rightInset,
+        top: 0,
+        userSelect: "none",
+        zIndex: TITLEBAR_DRAG_OVERLAY_Z_INDEX,
       }}
     />,
     document.body,

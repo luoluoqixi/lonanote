@@ -457,7 +457,8 @@ test("macOS 主窗口和辅助 editor 仅增加置顶按钮，保留系统交通
       expect(container.querySelectorAll("button").length).toBe(1);
       expect(container.querySelector('button[title="窗口置顶"]')).not.toBeNull();
       expect(container.querySelector('button[title="最小化"]')).toBeNull();
-      expect(document.body.querySelector("[data-tauri-drag-region]")).toBeNull();
+      const dragRegion = document.body.querySelector("[data-tauri-drag-region]");
+      expect(dragRegion?.hasAttribute("data-react-aria-top-layer")).toBe(true);
     }
   } finally {
     platform = "windows";

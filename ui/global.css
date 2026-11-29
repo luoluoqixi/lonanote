@@ -45,3 +45,12 @@ html[data-editor-tab-dragging] * {
 html[data-workspace-tree-native-drag] [data-workspace-tree-preview] {
   visibility: hidden;
 }
+
+.macos-dialog-titlebar-drag-region {
+  pointer-events: none;
+}
+
+body:has([data-slot="modal-backdrop"], [data-slot="alert-dialog-backdrop"])
+  > .macos-dialog-titlebar-drag-region {
+  pointer-events: auto;
+}

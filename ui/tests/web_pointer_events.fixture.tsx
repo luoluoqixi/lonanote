@@ -31,7 +31,7 @@ mock.module("rn-ui-kit", () => ({ Text: RNW.Text, useUiTheme: () => theme }));
 mock.module("@/config", () => ({ TITLE_HEIGHT: 32 }));
 let platform = "windows";
 mock.module("@/api/common/platform", () => ({ isDesktop: () => true, os: () => platform }));
-mock.module("@/api/common", () => ({ isDesktop: () => true, os: () => "windows" }));
+mock.module("@/api/common", () => ({ isDesktop: () => true, os: () => platform }));
 mock.module("@/components/app_menu/app_menu_host", () => ({
   useAppMenuContext: () => ({ presentation: { visible: true, native: true } }),
 }));
@@ -40,9 +40,8 @@ mock.module("@/hooks/editor/use_desktop_window_title", () => ({
   useWindowTitle: () => "测试工作区",
 }));
 mock.module("@/hooks/ui/use_separator_color", () => ({ useSeparatorColor: () => "#dddddd" }));
-mock.module("@/components/window/titlebar_drag_overlay", () => ({
-  TitleBarDragOverlay: () => null,
-}));
+const dragOverlay = await import("../src/components/window/titlebar_drag_overlay.web");
+mock.module("@/components/window/titlebar_drag_overlay", () => dragOverlay);
 mock.module("@/components/window/window_controls", () => ({
   WindowControls: () => null,
   WindowPinControl: () => null,
@@ -67,6 +66,30 @@ test("macOS 标题文字穿透到 Tauri 可命中的标题栏", async () => {
       expect(titleBar.hasAttribute("data-tauri-drag-region")).toBe(true);
       expect(win.getComputedStyle(titleBar).pointerEvents).not.toBe("none");
       expect(win.getComputedStyle(titleBar.firstElementChild!).pointerEvents).toBe("none");
+    }
+  } finally {
+    await act(() => root.unmount());
+    host.remove();
+    platform = "windows";
+  }
+});
+
+test("macOS 工作台和辅助编辑器在弹窗上方保留标题栏拖拽区域", async () => {
+  platform = "macos";
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    for (const { bar, rightInset } of [
+      { bar: <TitleBar key="main" />, rightInset: "36px" },
+      { bar: <EditorTitleBar key="editor" title="独立编辑器" />, rightInset: "0px" },
+      { bar: <EditorTitleBar key="editor-pin" title="独立编辑器" showPin />, rightInset: "36px" },
+    ]) {
+      await act(() => root.render(bar));
+      const region = document.body.querySelector<HTMLElement>(
+        ":scope > [data-tauri-drag-region][data-react-aria-top-layer]",
+      );
+      expect(region?.style.left).toBe("80px");
+      expect(region?.style.right).toBe(rightInset);
     }
   } finally {
     await act(() => root.unmount());

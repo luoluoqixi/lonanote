@@ -33,8 +33,8 @@ export function TitleBar() {
   if (!presentation.visible) return null;
   return (
     <>
-      {desktop && !mac ? (
-        <TitleBarDragOverlay reservedLeft={leftWidth} reservedRight={controlsWidth} />
+      {desktop ? (
+        <TitleBarDragOverlay reservedLeft={mac ? 80 : leftWidth} reservedRight={controlsWidth} />
       ) : null}
       <View
         {...(mac ? tauriDragRegionProps : {})}
