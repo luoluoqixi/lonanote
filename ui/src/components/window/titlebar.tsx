@@ -33,10 +33,11 @@ export function TitleBar() {
   if (!presentation.visible) return null;
   return (
     <>
-      {desktop ? (
-        <TitleBarDragOverlay reservedLeft={mac ? 0 : leftWidth} reservedRight={controlsWidth} />
+      {desktop && !mac ? (
+        <TitleBarDragOverlay reservedLeft={leftWidth} reservedRight={controlsWidth} />
       ) : null}
       <View
+        {...(mac ? tauriDragRegionProps : {})}
         onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
         style={[
           styles.bar,
@@ -50,7 +51,7 @@ export function TitleBar() {
         ]}
       >
         <View
-          {...(desktop ? tauriDragRegionProps : {})}
+          {...(desktop && !mac ? tauriDragRegionProps : {})}
           style={[styles.title, { left: titleInset, right: titleInset }, { pointerEvents: "none" }]}
         >
           <Text

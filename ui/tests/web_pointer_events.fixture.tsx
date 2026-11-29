@@ -29,7 +29,8 @@ mock.module("lucide-react-native", () => ({
 }));
 mock.module("rn-ui-kit", () => ({ Text: RNW.Text, useUiTheme: () => theme }));
 mock.module("@/config", () => ({ TITLE_HEIGHT: 32 }));
-mock.module("@/api/common/platform", () => ({ isDesktop: () => true, os: () => "windows" }));
+let platform = "windows";
+mock.module("@/api/common/platform", () => ({ isDesktop: () => true, os: () => platform }));
 mock.module("@/api/common", () => ({ isDesktop: () => true, os: () => "windows" }));
 mock.module("@/components/app_menu/app_menu_host", () => ({
   useAppMenuContext: () => ({ presentation: { visible: true, native: true } }),
@@ -51,6 +52,28 @@ const { NativeTriggerFace } =
 const { TitleBar } = await import("../src/components/window/titlebar");
 const { EditorTitleBar } = await import("../src/components/window/editor_titlebar");
 const { createRoot } = await import("react-dom/client");
+
+test("macOS 标题文字穿透到 Tauri 可命中的标题栏", async () => {
+  platform = "macos";
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    for (const bar of [
+      <TitleBar key="main" />,
+      <EditorTitleBar key="editor" title="独立编辑器" />,
+    ]) {
+      await act(() => root.render(bar));
+      const titleBar = host.firstElementChild!;
+      expect(titleBar.hasAttribute("data-tauri-drag-region")).toBe(true);
+      expect(win.getComputedStyle(titleBar).pointerEvents).not.toBe("none");
+      expect(win.getComputedStyle(titleBar.firstElementChild!).pointerEvents).toBe("none");
+    }
+  } finally {
+    await act(() => root.unmount());
+    host.remove();
+    platform = "windows";
+  }
+});
 
 test("标题栏和列表选择器外观不使用已弃用的 pointerEvents prop，并保持点击穿透", async () => {
   const messages: string[] = [];

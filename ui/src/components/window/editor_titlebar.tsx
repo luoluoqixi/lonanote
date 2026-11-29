@@ -18,8 +18,9 @@ export function EditorTitleBar({ title, showPin = false }: { title: string; show
   const titleInset = mac ? 80 : controlsWidth + 8;
   return (
     <>
-      <TitleBarDragOverlay reservedLeft={mac ? 80 : 0} reservedRight={controlsWidth} />
+      {!mac ? <TitleBarDragOverlay reservedRight={controlsWidth} /> : null}
       <View
+        {...(mac ? tauriDragRegionProps : {})}
         style={[
           styles.bar,
           {
@@ -29,7 +30,7 @@ export function EditorTitleBar({ title, showPin = false }: { title: string; show
         ]}
       >
         <View
-          {...tauriDragRegionProps}
+          {...(!mac ? tauriDragRegionProps : {})}
           style={[styles.title, { left: titleInset, right: titleInset }, { pointerEvents: "none" }]}
         >
           <Text
