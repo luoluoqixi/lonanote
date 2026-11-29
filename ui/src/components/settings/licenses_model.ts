@@ -1,9 +1,20 @@
+import licenseGroups from "./license_groups.json";
+
 export type LicenseEntry = {
   name: string;
   versions: string[];
   licenses: string[];
+  members?: string[];
   sections: string[];
 };
+
+const groups = new Map(Object.entries(licenseGroups));
+const scopedPackage = /^(@[\w.-]+)\/[\w.-]+$/;
+
+function licenseGroup(name: string) {
+  const scope = scopedPackage.exec(name)?.[1];
+  return groups.get(name.toLowerCase()) ?? (scope && (groups.get(`${scope}/`) ?? scope));
+}
 
 const sectionHeading = /^===== (.+?) =====\r?$/gm;
 const packageLine = /^(npm|cargo|asset): ([^\r\n]+)\r?$/m;
@@ -57,10 +68,12 @@ function sectionPackages(heading: string, body: string) {
   const label = heading.split(" — ", 1)[0];
   const crate = cratePath.exec(label);
   if (crate) return [{ name: crate[1], versions: [crate[2]] }];
-  const match = headingVersion.exec(label);
-  return match
-    ? [{ name: match[1], versions: match[2].split(", ") }]
-    : [{ name: label, versions: [] }];
+  return label.split("、").map((component) => {
+    const match = headingVersion.exec(component);
+    return match
+      ? { name: match[1], versions: match[2].split(", ") }
+      : { name: component, versions: [] };
+  });
 }
 
 export function throwIfLicenseLoadAborted(signal?: AbortSignal) {
@@ -83,6 +96,7 @@ export async function parseLicenses(text: string, signal?: AbortSignal): Promise
       versions: Set<string>;
       declared: Set<string>;
       inferred: Set<string>;
+      members: Set<string>;
       sections: Set<string>;
     }
   >();
@@ -112,16 +126,20 @@ export async function parseLicenses(text: string, signal?: AbortSignal): Promise
     const section = text.slice(heading.index, end).trimEnd();
     const inferred = sectionLicenseNames(section);
     for (const item of sectionPackages(name, body)) {
-      let entry = entries.get(item.name);
+      const group = licenseGroup(item.name);
+      const displayName = group ?? item.name;
+      let entry = entries.get(displayName);
       if (!entry) {
         entry = {
           versions: new Set(),
           declared: new Set(),
           inferred: new Set(),
+          members: new Set(),
           sections: new Set(),
         };
-        entries.set(item.name, entry);
+        entries.set(displayName, entry);
       }
+      if (group && item.name.toLowerCase() !== group.toLowerCase()) entry.members.add(item.name);
       item.versions.forEach((version) => entry.versions.add(version));
       if (item.license) entry.declared.add(item.license);
       inferred.forEach((license) => entry.inferred.add(license));
@@ -130,13 +148,18 @@ export async function parseLicenses(text: string, signal?: AbortSignal): Promise
   }
   const { compare } = new Intl.Collator("en", { sensitivity: "base" });
   return [...entries]
-    .sort(([left], [right]) => compare(left, right))
-    .map(([name, { versions, declared, inferred, sections }]) => ({
-      name,
-      versions: [...versions].sort(),
-      licenses: [...(declared.size ? declared : inferred)],
-      sections: [...sections],
-    }));
+    .map(([name, { versions, declared, inferred, members, sections }]) => {
+      const memberNames = [...members].sort();
+      const singleton = name.startsWith("@") && memberNames.length === 1;
+      return {
+        name: singleton ? memberNames[0] : memberNames.length > 1 ? name.replace(/^@/, "") : name,
+        versions: [...versions].sort(),
+        licenses: [...(declared.size ? declared : inferred)],
+        ...(!singleton && memberNames.length ? { members: memberNames } : {}),
+        sections: [...sections],
+      };
+    })
+    .sort((left, right) => compare(left.name, right.name));
 }
 
 /** 长文本虚拟化显示；不在分页处增删字符，也不拆开 UTF-16 代理对。 */

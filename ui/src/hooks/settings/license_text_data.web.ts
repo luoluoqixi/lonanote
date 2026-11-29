@@ -28,16 +28,21 @@ export const licenseSource: typeof licenses = {
   async list(signal) {
     if (isTauri()) return licenses.list(signal);
     const { entries } = await loadBrowserIndex(signal);
-    return entries.map(({ name, versions, licenses }) => ({ name, versions, licenses }));
+    return entries.map(({ name, versions, licenses, members }) => ({
+      name,
+      versions,
+      licenses,
+      members,
+    }));
   },
   async detail(name, signal) {
     if (isTauri()) return licenses.detail(name, signal);
     const { entries } = await loadBrowserIndex(signal);
     const entry = entries.find((item) => item.name === name);
     if (!entry) return null;
-    const { versions, licenses: identifiers, sections } = entry;
+    const { sections, ...summary } = entry;
     const blocks = licenseTextBlocks(sections.join("\n\n")).map((block) => block.text);
-    return { name, versions, licenses: identifiers, blocks };
+    return { ...summary, blocks };
   },
   async allText() {
     if (isTauri()) return licenses.allText();

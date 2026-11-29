@@ -148,9 +148,22 @@ export async function downloadLicense(dependency, cacheRoot, get = httpGet) {
     const metadata = await response.json();
     if (metadata.name !== dependency.name || metadata.version !== dependency.version)
       throw new Error("npm 下载版本不匹配");
+    if (!dependency.license && typeof metadata.license === "string") {
+      dependency.license = metadata.license;
+    }
+    if (dependency.integrity?.startsWith("sha512-") && metadata.dist?.tarball) {
+      const tarball = new URL(metadata.dist.tarball);
+      if (tarball.origin !== "https://registry.npmjs.org") throw new Error("npm 发布包地址无效");
+      const archiveResponse = await get(tarball.href);
+      if (!archiveResponse.ok) throw new Error(`HTTP ${archiveResponse.status}: ${tarball.href}`);
+      const bytes = new Uint8Array(await archiveResponse.arrayBuffer());
+      const hash = createHash("sha512").update(bytes).digest("base64");
+      if (dependency.integrity !== `sha512-${hash}`) throw new Error("npm 下载包校验失败");
+      text = await archiveLicenses(bytes, tarball.href, get);
+    }
     const repository =
       typeof metadata.repository === "string" ? metadata.repository : metadata.repository?.url;
-    if (repository && metadata.gitHead)
+    if (!text && repository && metadata.gitHead)
       text = await repositoryLicenses(
         repository,
         metadata.gitHead,

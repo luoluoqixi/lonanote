@@ -38,17 +38,40 @@ fn lists_summaries_and_loads_only_the_requested_text() {
             .unwrap(),
     );
     let entries = entries.as_array().unwrap();
-    assert!(entries.len() > 600);
-    let entry = entries
+    let adobe = entries
         .iter()
-        .find(|entry| entry["name"] == "@codemirror/view")
+        .find(|entry| entry["name"] == "adobe")
         .unwrap();
     assert_eq!(
-        entry,
-        &json!({ "name": "@codemirror/view", "versions": ["0.19.48", "6.38.1"], "licenses": ["MIT"] })
+        adobe["members"],
+        json!([
+            "@adobe/react-spectrum",
+            "@adobe/react-spectrum-ui",
+            "@adobe/react-spectrum-workflow"
+        ])
     );
+    assert!(!entries.iter().any(|entry| entry["name"]
+        .as_str()
+        .is_some_and(|name| name.starts_with("@adobe/"))));
+    let entry = entries
+        .iter()
+        .find(|entry| entry["name"] == "CodeMirror")
+        .unwrap();
+    assert!(!entries
+        .iter()
+        .any(|entry| entry["name"] == "@codemirror/view"));
+    let members = entry["members"].as_array().unwrap();
+    assert!(members.contains(&json!("@codemirror/view")));
+    assert!(members.contains(&json!("@codemirror/state")));
+    let versions = entry["versions"].as_array().unwrap();
+    assert!(!versions.contains(&json!("0.19.48")));
+    assert!(versions.contains(&json!("6.38.1")));
+    assert!(entry["licenses"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("MIT")));
 
-    let args = json!({ "requestId": begin_request(), "name": "adler2" }).to_string();
+    let args = json!({ "requestId": begin_request(), "name": "CodeMirror" }).to_string();
     let detail = response_json(
         runtime
             .block_on(invoke_command_async(
@@ -57,15 +80,14 @@ fn lists_summaries_and_loads_only_the_requested_text() {
             ))
             .unwrap(),
     );
-    assert_eq!(detail["name"], "adler2");
-    assert!(detail["versions"]
-        .as_array()
-        .unwrap()
-        .contains(&json!("2.0.1")));
+    assert_eq!(detail["name"], "CodeMirror");
+    assert_eq!(detail["members"], entry["members"]);
     let blocks = detail["blocks"].as_array().unwrap();
-    assert!(blocks
-        .iter()
-        .any(|block| block.as_str().unwrap().contains("LICENSE")));
+    for package in ["@codemirror/state", "@codemirror/view"] {
+        assert!(blocks
+            .iter()
+            .any(|block| block.as_str().unwrap().contains(package)));
+    }
 
     let args = json!({ "requestId": begin_request(), "name": "missing-license" }).to_string();
     let missing = runtime

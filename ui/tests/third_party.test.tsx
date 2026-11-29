@@ -121,7 +121,12 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
           });
         }
         if (error) throw new Error(error);
-        return licenseEntries.map(({ name, versions, licenses }) => ({ name, versions, licenses }));
+        return licenseEntries.map(({ name, versions, licenses, members }) => ({
+          name,
+          versions,
+          licenses,
+          members,
+        }));
       },
       async detail(name: string) {
         const entry = licenseEntries.find((item) => item.name === name);
@@ -184,6 +189,31 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
       await act(() => root.unmount());
       host.remove();
       error = null;
+    }
+  });
+
+  test("按子包名称搜索时显示可打开的项目条目", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+      licenseEntries = await licensesModel.parseLicenses(
+        "===== CodeMirror =====\nnpm: @codemirror/state 6.0.0 (MIT)\n\nnpm: @codemirror/view 6.0.0 (MIT)\n\nExample Notice",
+      );
+      await act(async () => root.render(<LicensesSettingsPage />));
+      const search = host.querySelector("input")!;
+      await act(() => {
+        search.value = "@codemirror/view";
+        search.dispatchEvent(new win.Event("input", { bubbles: true }));
+      });
+      const item = host.querySelector("section button")!;
+      expect(item.textContent).toBe("CodeMirror2 个子包 · MIT");
+      await act(() => item.dispatchEvent(new win.MouseEvent("click", { bubbles: true })));
+      expect(host.textContent).toContain("Example Notice");
+    } finally {
+      await act(() => root.unmount());
+      host.remove();
+      licenseEntries = allEntries;
     }
   });
 
@@ -331,6 +361,10 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
       path.join(root, "node_modules/example/package.json"),
       JSON.stringify({ name: "example", version: "1.2.0", license: "MIT" }),
     );
+    await writeFile(
+      path.join(root, "bun.lock"),
+      JSON.stringify({ packages: { example: ["example@1.2.0", "", {}] } }),
+    );
     const body = "Copyright Author\r\nFull LICENSE\n";
     await writeFile(path.join(root, "node_modules/example/LICENSE"), body);
     await writeFile(path.join(root, "node_modules/example/NOTICE"), "Original Notice");
@@ -339,6 +373,41 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     expect(dependencies[0].version).toBe("1.2.0");
     expect(dependencies[0].text).toContain(body);
     expect(dependencies[0].text).toContain("Original Notice");
+  });
+  test("按锁文件补收 UI 库的依赖，跳过旧安装版本和仅开发依赖", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "license-npm-lock-"));
+    roots.push(root);
+    await mkdir(path.join(root, "node_modules/library/node_modules/helper"), { recursive: true });
+    await writeFile(
+      path.join(root, "package.json"),
+      JSON.stringify({ dependencies: { library: "^1" }, devDependencies: { tool: "1" } }),
+    );
+    await writeFile(
+      path.join(root, "bun.lock"),
+      JSON.stringify({
+        packages: {
+          library: ["library@1.0.0", "", { dependencies: { helper: "^2" } }],
+          helper: ["helper@1.0.0", "", {}],
+          "library/helper": ["helper@2.0.0", "", {}],
+          tool: ["tool@1.0.0", "", {}],
+        },
+      }),
+    );
+    const installed = path.join(root, "node_modules/library");
+    await writeFile(path.join(installed, "package.json"), '{"name":"library","version":"1.0.0"}');
+    await writeFile(path.join(installed, "LICENSE"), "Library Copyright");
+    await writeFile(
+      path.join(installed, "node_modules/helper/package.json"),
+      '{"name":"helper","version":"2.0.1"}',
+    );
+    await writeFile(path.join(installed, "node_modules/helper/LICENSE"), "Stale Copyright");
+    const dependencies = await npmDependencies(root, ["library"]);
+    expect(dependencies.map(({ name, version }) => [name, version])).toEqual([
+      ["library", "1.0.0"],
+      ["helper", "2.0.0"],
+    ]);
+    expect(dependencies[0].text).toContain("Library Copyright");
+    expect(dependencies[1].text).toBe("");
   });
   test("Cargo 直接依赖按锁文件解析，涵盖 target 和 workspace，排除 build/dev/path", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "license-cargo-"));
@@ -380,7 +449,7 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     expect(dependencies.map((d) => d.name).sort()).toEqual(["serde", "windows"]);
     expect(dependencies.every((d) => d.text.includes("Copyright"))).toBe(true);
   });
-  test("只生成 ALL_LICENSES.txt，重跑原样保留补充声明并保护损坏的分隔行", async () => {
+  test("只生成 ALL_LICENSES.txt，整份替换旧清单与补充声明", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "license-output-"));
     roots.push(root);
     const marker = "\n\n===== Additional Third-Party Notices =====\n\n";
@@ -394,14 +463,11 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     expect(await readdir(root)).toEqual(["ALL_LICENSES.txt"]);
     const complete = await readFile(path.join(root, "ALL_LICENSES.txt"), "utf8");
     expect(complete).toContain("Copyright Example\n");
-    expect(complete.endsWith(marker + preserved)).toBe(true);
+    expect(complete).not.toContain(marker);
+    expect(complete).not.toContain(preserved);
+    expect(complete).not.toContain("旧的直接依赖正文");
     await generateLicenses(dependencies, root);
     expect(await readFile(path.join(root, "ALL_LICENSES.txt"), "utf8")).toBe(complete);
-    await writeFile(path.join(root, "ALL_LICENSES.txt"), "分隔行被意外删除，仍需保留的声明");
-    await expect(generateLicenses(dependencies, root)).rejects.toThrow("分隔");
-    expect(await readFile(path.join(root, "ALL_LICENSES.txt"), "utf8")).toBe(
-      "分隔行被意外删除，仍需保留的声明",
-    );
   });
 
   test("缺少 Cargo 本地源码时按准确版本 HTTP 下载，校验锁定包并复用临时缓存", async () => {
@@ -511,6 +577,32 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     ).toBe("");
   });
 
+  test("通过 Bun 锁定的 SHA-512 核对 npm 发布包许可", async () => {
+    const { downloadLicense } = await import("../tools/licenses/download.js");
+    const { createHash } = await import("node:crypto");
+    const root = await mkdtemp(path.join(os.tmpdir(), "license-npm-tarball-"));
+    roots.push(root);
+    const bytes = await new Bun.Archive(
+      { "package/LICENSE": "Original npm LICENSE" },
+      { compress: "gzip" },
+    ).bytes();
+    const tarball = "https://registry.npmjs.org/example/-/example-1.2.3.tgz";
+    const get = async (url: string) =>
+      url === tarball
+        ? new Response(bytes)
+        : Response.json({ name: "example", version: "1.2.3", dist: { tarball } });
+    const dependency = {
+      name: "example",
+      version: "1.2.3",
+      source: "npm",
+      integrity: `sha512-${createHash("sha512").update(bytes).digest("base64")}`,
+    };
+    expect(await downloadLicense(dependency, root, get)).toContain("Original npm LICENSE");
+    await expect(
+      downloadLicense({ ...dependency, integrity: "sha512-wrong" }, path.join(root, "invalid"), get),
+    ).rejects.toThrow("校验");
+  });
+
   test("浏览器分批解析让出事件循环，取消后可重试", async () => {
     const text = await readFile(
       new URL("../assets/licenses/ALL_LICENSES.txt", import.meta.url),
@@ -521,7 +613,7 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     setTimeout(() => controller.abort(), 0);
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
     const result = await licensesModel.parseLicenses(text);
-    expect(result.map((entry) => entry.name)).toContain("@codemirror/view");
+    expect(result.map((entry) => entry.name)).toContain("CodeMirror");
   });
 
   test("长文本分段不丢原文，不拆开 emoji，空文本没有虚拟项", () => {
@@ -556,22 +648,62 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     expect(entries[3].licenses).toEqual(["MIT OR Apache-2.0"]);
   });
 
-  test("发布的完整文本包含可查的 npm、Cargo 和 Android 原生依赖许可", async () => {
+  test("发布文本收录当前锁定依赖与字体，排除旧依赖和版本", async () => {
     const text = await readFile(
       new URL("../assets/licenses/ALL_LICENSES.txt", import.meta.url),
       "utf8",
     );
     const entries = await licensesModel.parseLicenses(text);
-    expect(entries.length).toBeGreaterThan(600);
+    expect(text).not.toContain("===== Additional Third-Party Notices =====");
+    expect(entries.find((entry) => entry.name === "RN Primitives")).toBeUndefined();
+    expect(entries.find((entry) => entry.name === "sonner-native")).toBeUndefined();
+    expect(entries.find((entry) => entry.name === "rn-ui-kit")?.versions).toEqual(["2.0.1"]);
     for (const [name, version] of [
-      ["@codemirror/view", "6.38.1"],
-      ["adler2", "2.0.1"],
-      ["androidx.activity:activity", "1.8.2"],
+      ["CodeMirror", "6.38.1"],
+      ["HeroUI", "3.2.7"],
+      ["UIW CodeMirror", "4.25.1"],
+      ["anyhow", "1.0.102"],
+      ["Fira Code", "6.2"],
     ]) {
       const entry = entries.find((entry) => entry.name === name);
       expect(entry?.versions).toContain(version);
       expect(entry?.sections.join("\n")).toContain("LICENSE");
     }
+    expect(entries.find((entry) => entry.name === "UIW CodeMirror")?.members).toEqual([
+      "@uiw/codemirror-theme-dracula",
+      "@uiw/codemirror-theme-vscode",
+      "@uiw/codemirror-themes",
+    ]);
+  });
+
+  test("同 scope 的 npm 子包合并历史和当前声明，单包 scope 保持原名", async () => {
+    const entries = await licensesModel.parseLicenses(
+      [
+        "===== CodeMirror =====\nnpm: @codemirror/state 6.0.0 (MIT)\nState Copyright",
+        "===== @codemirror/view 0.19.48 — LICENSE =====\nView Copyright",
+        "===== babel 7.0.0 =====\nComponents: @babel/runtime 7.0.0\nRuntime Copyright",
+        "===== @babel/core =====\nnpm: @babel/core 7.1.0 (MIT)\nCore Copyright",
+        "===== @example/independent 1.0.0 =====\nOriginal Copyright",
+        "===== @vendor/component 2.0.0 =====\nnpm: @vendor/component 2.0.0 (MIT)\nComponent Copyright",
+        "===== @vendor/theme 1.0.0 — NOTICE =====\nTheme Notice",
+      ].join("\n\n"),
+    );
+    const [independent, babel, codeMirror, vendor] = entries;
+    expect(entries.map((entry) => entry.name)).toEqual([
+      "@example/independent",
+      "Babel",
+      "CodeMirror",
+      "vendor",
+    ]);
+    expect(independent.members).toBeUndefined();
+    expect(vendor.members).toEqual(["@vendor/component", "@vendor/theme"]);
+    expect(vendor.versions).toEqual(["1.0.0", "2.0.0"]);
+    expect(vendor.sections.join("\n")).toContain("Theme Notice");
+    expect(babel.members).toEqual(["@babel/core", "@babel/runtime"]);
+    expect(babel.sections.join("\n")).toContain("Runtime Copyright");
+    expect(babel.sections.join("\n")).toContain("Core Copyright");
+    expect(codeMirror.members).toEqual(["@codemirror/state", "@codemirror/view"]);
+    expect(codeMirror.sections.join("\n")).toContain("View Copyright");
   });
 
   test("各平台构建不自动生成或核验许可", () => {

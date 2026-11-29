@@ -4,6 +4,7 @@ export type LicenseSummary = {
   name: string;
   versions: string[];
   licenses: string[];
+  members?: string[];
 };
 
 export type LicenseDetail = LicenseSummary & { blocks: string[] };

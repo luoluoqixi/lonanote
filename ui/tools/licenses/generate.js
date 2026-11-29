@@ -9,6 +9,9 @@ import { downloadLicense } from "./download.js";
 export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const outputRoot = path.join(projectRoot, "ui/assets/licenses");
 const cargoHome = process.env.CARGO_HOME || path.join(os.homedir(), ".cargo");
+const licenseGroups = JSON.parse(
+  await readFile(path.join(projectRoot, "ui/src/components/settings/license_groups.json"), "utf8"),
+);
 // 部分开发工具被上游工程放在 dependencies 中，不作为应用直接运行时依赖展示。
 const developmentTools = new Set([
   "@trivago/prettier-plugin-sort-imports",
@@ -57,21 +60,73 @@ async function licenseFiles(root) {
   }
   return documents.join("\n\n");
 }
-export async function npmDependencies(root) {
+function lockPackageParts(key) {
+  return key.match(/@[^/]+\/[^/]+|[^/]+/g) ?? [];
+}
+
+function resolveLockPackage(packages, parent, name) {
+  const parts = lockPackageParts(parent);
+  while (parts.length) {
+    const key = [...parts, name].join("/");
+    if (packages[key]) return key;
+    parts.pop();
+  }
+  return name;
+}
+
+export async function npmDependencies(root, transitiveRoots = [], extraRoots = []) {
   const manifest = await json(path.join(root, "package.json"));
+  const { packages } = Bun.JSONC.parse(await readFile(path.join(root, "bun.lock"), "utf8"));
   const dependencies = [];
+  const visited = new Set();
+  const traversed = new Set();
+  async function collect(key, includeChildren) {
+    if (visited.has(key) && (!includeChildren || traversed.has(key))) return;
+    const record = packages[key];
+    if (!record) throw new Error(`Bun.lock 缺少 npm 依赖：${key}`);
+    const separator = record[0].lastIndexOf("@");
+    const name = record[0].slice(0, separator);
+    const resolution = record[0].slice(separator + 1);
+    if (resolution.startsWith("workspace:")) return;
+    const fromGitHub = resolution.startsWith("github:");
+    const installed = path.join(root, "node_modules", lockPackageParts(key).join("/node_modules/"));
+    if (!visited.has(key)) {
+      let pkg;
+      try {
+        const candidate = await json(path.join(installed, "package.json"));
+        const matchesLock = fromGitHub
+          ? (await readFile(path.join(installed, ".bun-tag"), "utf8")).trim() === record[2]
+          : candidate.version === resolution;
+        if (candidate.name === name && matchesLock) pkg = candidate;
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+      if (fromGitHub && !pkg) throw new Error(`请安装 Bun.lock 固定的 GitHub 依赖：${key}`);
+      dependencies.push({
+        name,
+        version: pkg?.version ?? resolution,
+        license: typeof pkg?.license === "string" ? pkg.license : "",
+        text: pkg ? await licenseFiles(installed) : "",
+        source: "npm",
+        ...(fromGitHub ? { origin: resolution } : { integrity: record[3] }),
+      });
+      visited.add(key);
+    }
+    if (!includeChildren) return;
+    traversed.add(key);
+    const metadata = record[fromGitHub ? 1 : 2];
+    for (const child of Object.keys(metadata?.dependencies ?? {})) {
+      if (!developmentTools.has(child)) {
+        await collect(resolveLockPackage(packages, key, child), true);
+      }
+    }
+  }
+
   for (const [name, requirement] of Object.entries(manifest.dependencies ?? {})) {
     if (developmentTools.has(name) || /^workspace:/.test(String(requirement))) continue;
-    const installed = path.join(root, "node_modules", name);
-    const pkg = await json(path.join(installed, "package.json"));
-    dependencies.push({
-      name,
-      version: pkg.version,
-      license: typeof pkg.license === "string" ? pkg.license : "",
-      text: await licenseFiles(installed),
-      source: "npm",
-    });
+    await collect(name, transitiveRoots === true || transitiveRoots.includes(name));
   }
+  for (const name of extraRoots) if (packages[name]) await collect(name, false);
   return dependencies;
 }
 /** 只解析应用声明的运行时 dependencies，含 target 条件；不运行 Cargo 或 Git。 */
@@ -126,12 +181,10 @@ export async function cargoDependencies(manifest, lock, workspace, home = cargoH
 export function renderDirectLicenses(dependencies) {
   const groups = new Map();
   for (const dependency of dependencies) {
-    const key =
-      dependency.source === "npm" && dependency.name.startsWith("@codemirror/")
-        ? "CodeMirror"
-        : dependency.source === "npm" && dependency.name.startsWith("@react-navigation/")
-          ? "React Navigation"
-          : dependency.name;
+    const { name } = dependency;
+    const scope = name.startsWith("@") ? name.slice(0, name.indexOf("/") + 1) : "";
+    const groupName = licenseGroups[name.toLowerCase()] ?? licenseGroups[scope];
+    const key = (dependency.source === "npm" && groupName) || name;
     const group = groups.get(key) ?? [];
     group.push(dependency);
     groups.set(key, group);
@@ -152,22 +205,8 @@ export function renderDirectLicenses(dependencies) {
     })
     .join("\n\n")}\n`;
 }
-const additionalMarker = "\n\n===== Additional Third-Party Notices =====\n\n";
-
-/** 补充声明保存在完整文本内；仅更新标记前的直接依赖部分。 */
 export async function generateLicenses(dependencies, output = outputRoot) {
   const allFile = path.join(output, "ALL_LICENSES.txt");
-  let additional = "";
-  try {
-    const previous = await readFile(allFile, "utf8");
-    if (previous) {
-      const index = previous.indexOf(additionalMarker);
-      if (index < 0) throw new Error("ALL_LICENSES.txt 缺少补充区分隔标记，已停止生成以保护原文");
-      additional = previous.slice(index + additionalMarker.length);
-    }
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
   const unique = [
     ...new Map(
       dependencies.map((dependency) => [
@@ -176,19 +215,17 @@ export async function generateLicenses(dependencies, output = outputRoot) {
       ]),
     ).values(),
   ];
-  const direct = renderDirectLicenses(unique);
   await mkdir(output, { recursive: true });
-  // 先完整写入临时文件，再替换，避免中断时截断唯一的补充声明。
   const temporary = allFile + ".tmp";
-  await writeFile(temporary, direct + additionalMarker + additional);
+  await writeFile(temporary, renderDirectLicenses(unique));
   await rename(temporary, allFile);
   return ["ALL_LICENSES.txt"];
 }
 
 export async function generate() {
   const dependencies = [
-    ...(await npmDependencies(path.join(projectRoot, "ui"))),
-    ...(await npmDependencies(path.join(projectRoot, "ui/assets/editor"))),
+    ...(await npmDependencies(path.join(projectRoot, "ui"), ["rn-ui-kit"], ["@babel/runtime"])),
+    ...(await npmDependencies(path.join(projectRoot, "ui/assets/editor"), true)),
   ];
   const workspace = Bun.TOML.parse(await readFile(path.join(projectRoot, "Cargo.toml"), "utf8"));
   const lock = Bun.TOML.parse(await readFile(path.join(projectRoot, "Cargo.lock"), "utf8"));
@@ -236,7 +273,7 @@ export async function generate() {
   ];
   if (missing.length)
     console.warn(
-      `以下直接依赖本地及 HTTP 均未取得许可正文，请核对上游准确版本材料：\n${missing.join("\n")}`,
+      `以下依赖本地及 HTTP 均未取得许可正文，请核对上游准确版本材料：\n${missing.join("\n")}`,
     );
   await generateLicenses(dependencies);
   console.log("已重新生成 ALL_LICENSES.txt");

@@ -27,7 +27,8 @@ import { useSettingsPresentation } from "../use_settings_presentation";
 const LICENSE_LIST_BATCH_SIZE = 24;
 
 function licenseSubtitle(entry: LicenseSummary) {
-  return [entry.versions.join(", "), entry.licenses.join(" / ")].filter(Boolean).join(" · ");
+  const version = entry.members ? `${entry.members.length} 个子包` : entry.versions.join(", ");
+  return [version, entry.licenses.join(" / ")].filter(Boolean).join(" · ");
 }
 
 function CopyLicensesButton({
@@ -214,7 +215,10 @@ export function LicensesSettingsPage({
     () =>
       (entries ?? []).filter(
         (entry) =>
-          !filter || `${entry.name} ${licenseSubtitle(entry)}`.toLowerCase().includes(filter),
+          !filter ||
+          [entry.name, ...entry.versions, ...entry.licenses, ...(entry.members ?? [])].some(
+            (value) => value.toLowerCase().includes(filter),
+          ),
       ),
     [entries, filter],
   );
