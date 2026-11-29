@@ -25,7 +25,10 @@ import { useFontSettings } from "@/hooks/settings/use_font_settings";
 import { type DocumentModel, type EditorViewSession, editorStore } from "@/stores/editor";
 
 import { forwardEditorPointer } from "./bridge/editor_pointer.web";
-import { registerEditorMenuInvalidation } from "./controllers/editor_menu_lifecycle";
+import {
+  registerEditorMenuInvalidation,
+  retainEditorMenuCaret,
+} from "./controllers/editor_menu_lifecycle";
 import { editorWindowService } from "./controllers/editor_window_service";
 import { createEditorMenuItems } from "./desktop/editor_menu_items";
 import { EditorMenuPopup } from "./desktop/editor_menu_popup";
@@ -452,6 +455,10 @@ export function EditorWebView({ active = true, document, editor }: EditorWebView
   useEffect(() => {
     setMenuRequest(null);
   }, [active, bridgeClient, document.draftRevision, document.identityRevision]);
+
+  useEffect(() => {
+    if (active && menuRequest?.isCurrent()) return retainEditorMenuCaret(editor.editorId);
+  }, [active, editor.editorId, menuRequest]);
 
   const source = isDev() ? (getEditorDevUrl() ?? editorHtml) : editorHtml;
   const resolvedIframeStyle = {

@@ -23,6 +23,7 @@ import { workspaceFile } from "@/api/commands/workspace";
 import { getFileMimeType, isDesktop, isMarkdownFile } from "@/api/common";
 import { editorCommandCoordinator, saveCoordinator } from "@/components/editor/controllers";
 import { getDocumentSaveCapabilities } from "@/components/editor/controllers/document_save_capabilities";
+import { retainEditorMenuCaret } from "@/components/editor/controllers/editor_menu_lifecycle";
 import { toggleEditorPreviewMode } from "@/components/editor/controllers/editor_preview_mode";
 import { editorWindowRuntime } from "@/components/editor/controllers/editor_window_runtime";
 import { openViewerExternally } from "@/components/editor/controllers/editor_window_viewers";
@@ -52,6 +53,10 @@ export function DesktopEditorActions({
     useEditorSession();
   const view = editorsById[editorId];
   const history = useEditorHistoryStatus(editorId);
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (isDesktop() && menuOpen) return retainEditorMenuCaret(editorId);
+  }, [editorId, menuOpen]);
   const document = view ? documentsById[view.documentId] : null;
   const ref = getEditorTabRef(editorId, getSnapshot());
   const supportsMarkdownModes =
@@ -286,6 +291,7 @@ export function DesktopEditorActions({
       ) : null}
       <Dropdown
         items={items}
+        onOpenChange={setMenuOpen}
         contentProps={{ align: "end" }}
         trigger={
           <Button

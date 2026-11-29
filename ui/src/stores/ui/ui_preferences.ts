@@ -1,10 +1,10 @@
-import type { FontSelection } from "@/api/commands/fonts/types";
+import type { FontPreference } from "@/api/commands/fonts/types";
 import { store } from "@/api/commands/store";
 import { isDesktop, os } from "@/api/common";
 import type { CommonStoreSnapshot } from "@/api/common/common_store_sync";
 import { getDefaultDesktopContextMenuStyle } from "@/api/common/desktop_menu_policy";
 import { clampWindowZoom } from "@/api/common/window_zoom";
-import { normalizeFontSelection } from "@/fonts/font_selection";
+import { normalizeFontPreference } from "@/fonts/font_selection";
 import {
   type AccentThemeName,
   defaultAccentThemeName,
@@ -45,7 +45,7 @@ export interface UiPreferences {
     layoutMode: AppLayoutMode;
   };
   appearance: {
-    font: FontSelection;
+    font: FontPreference;
     accentColor: AccentColorSetting;
     themeMode: ColorSchemeSetting;
     zoomFactor: number;
@@ -212,7 +212,7 @@ function normalizeUiPreferences(preferences: UiPreferences): UiPreferences {
       layoutMode: normalizeLayoutMode(preferences.shell?.layoutMode, defaults.shell.layoutMode),
     },
     appearance: {
-      font: normalizeFontSelection(preferences.appearance.font),
+      font: normalizeFontPreference(preferences.appearance.font),
       accentColor: normalizeAccentColor(preferences.appearance.accentColor),
       themeMode: normalizeThemeMode(preferences.appearance.themeMode),
       zoomFactor: normalizeZoomFactor(preferences.appearance.zoomFactor),
@@ -268,7 +268,7 @@ function readUiPreferencesFromStore(): UiPreferences {
       layoutMode: normalizeLayoutMode(layoutMode, defaults.shell.layoutMode),
     },
     appearance: {
-      font: normalizeFontSelection(store.commonGetSync<unknown>(UI_FONT_KEY)),
+      font: normalizeFontPreference(store.commonGetSync<unknown>(UI_FONT_KEY)),
       accentColor: normalizeAccentColor(accentColor ?? defaults.appearance.accentColor),
       themeMode: normalizeThemeMode(themeMode ?? defaults.appearance.themeMode),
       zoomFactor: normalizeZoomFactor(zoomFactor ?? defaults.appearance.zoomFactor),

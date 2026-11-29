@@ -10,6 +10,27 @@ const selection = (name: string): FontSelection => ({
 });
 const result = (family: string): ResolvedFont => ({ family, faces: [] });
 
+test("依次跳过不能解析和不能加载的字体，保存完整顺序", async () => {
+  const preferred = [selection("missing"), selection("bad"), selection("working")];
+  const runtime = createFontRuntime({
+    resolve: async (font) => {
+      if (font.familyKey === "missing") throw new Error("不存在");
+      return result(font.familyKey);
+    },
+    load: async (font) => {
+      if (font.family === "bad") throw new Error("加载失败");
+    },
+  });
+  const saved: unknown[] = [];
+  await runtime.select(preferred, async (value) => { saved.push(value); });
+  expect(saved).toEqual([preferred]);
+  expect(runtime.getSnapshot().font?.family).toBe("working");
+  expect(runtime.getSnapshot().unavailable).toBe(false);
+  await runtime.observe(preferred.slice(0, 2));
+  expect(runtime.getSnapshot().font).toBeNull();
+  expect(runtime.getSnapshot().unavailable).toBe(true);
+});
+
 test("迟到的 A 不会覆盖 B，加载成功后才持久化", async () => {
   const pending = new Map<string, (font: ResolvedFont) => void>();
   const saved: FontSelection[] = [];

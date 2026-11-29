@@ -745,6 +745,7 @@ function initializeEditor(request: EditorBridgeRequest, payload: EditorInitializ
     documentWorkspacePath: payload.document.workspacePath,
   };
   session = currentSession;
+  const desktop = ["macos", "windows", "linux"].includes(payload.runtime.platform);
 
   const emitContextMenu = (event: MouseEvent, view: EditorView) => {
     flushPendingDocumentChange(currentSession);
@@ -788,8 +789,7 @@ function initializeEditor(request: EditorBridgeRequest, payload: EditorInitializ
       }),
       EditorView.domEventHandlers({
         contextmenu: (event, view) => {
-          if (!["macos", "windows", "linux"].includes(currentSession.runtime.platform))
-            return false;
+          if (!desktop) return false;
           event.preventDefault();
           // WebKit 的 DOM selectionchange 晚于 contextmenu；下一帧再冻结选区，
           // 让 CodeMirror 先接收本次右键的原生选区变化。
@@ -813,6 +813,7 @@ function initializeEditor(request: EditorBridgeRequest, payload: EditorInitializ
       }),
     ],
     extensionsConfig: {
+      enableDrawSelection: desktop,
       enableLineWrapping: payload.preferences.lineWrapping,
       enableLineNumbers: payload.preferences.lineNumbers,
     },
@@ -1087,6 +1088,11 @@ function executeCommand(request: EditorBridgeRequest): void {
     return;
   }
   const command: EditorCommand = request.payload;
+  if (command.type === "editor.menuCaret") {
+    session.editor.setMenuCaretVisible(command.visible);
+    respond(request, { applied: true, stateRevision: session.stateRevision });
+    return;
+  }
   if (command.type === "selection.capture") {
     flushPendingDocumentChange(session);
     const view = session.editor.editor;

@@ -149,6 +149,7 @@ export type EditorCommand =
   | { type: "history.redo" }
   | { type: "editor.focus"; preserveSelection?: boolean }
   | { type: "editor.blur" }
+  | { type: "editor.menuCaret"; visible: boolean }
   | { type: "navigation.scrollToAnchor"; fragment: string }
   | { type: "mark.toggle"; mark: "bold" | "italic" | "strikethrough" | "highlight" | "inlineCode" }
   | {
@@ -524,6 +525,7 @@ export function isEditorCommand(value: unknown): value is EditorCommand {
   if (!isRecord(value) || typeof value.type !== "string") return false;
   if (value.type === "editor.focus")
     return value.preserveSelection === undefined || typeof value.preserveSelection === "boolean";
+  if (value.type === "editor.menuCaret") return typeof value.visible === "boolean";
   if (
     value.type === "selection.capture" ||
     value.type === "selection.selectAll" ||

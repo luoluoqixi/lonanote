@@ -1,10 +1,11 @@
+import { ArrowDown, ArrowUp, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, ScrollView, View } from "react-native";
 import { Button, Input, Text } from "rn-ui-kit";
 
 import type { FontConsumer, FontFamilyEntry, FontSelection } from "@/api/commands/fonts/types";
 import { AdaptiveModal } from "@/components/common/adaptive_modal";
-import { fontSelectionKey } from "@/fonts/font_selection";
+import { fontPreferenceList, fontSelectionKey, fontSelectionName } from "@/fonts/font_selection";
 import {
   useFontCapability,
   useFontDirectory,
@@ -81,6 +82,9 @@ export function FontPicker({
 }) {
   const fonts = useFontSettings();
   const directory = useFontDirectory(open);
+  const selection = useRef(fonts[consumer].selection);
+  selection.current = fonts[consumer].selection;
+  const [draft, setDraft] = useState<NonNullable<FontSelection>[]>([]);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,19 +92,29 @@ export function FontPicker({
   useEffect(() => {
     generation.current++;
     if (open) {
+      setDraft(fontPreferenceList(selection.current));
       setQuery("");
       setError(null);
     }
     return () => {
       generation.current++;
     };
-  }, [open]);
-  async function select(selection: FontSelection) {
+  }, [open, consumer]);
+  function move(index: number, offset: -1 | 1) {
+    setDraft((current) => {
+      const destination = index + offset;
+      if (destination < 0 || destination >= current.length) return current;
+      const next = [...current];
+      [next[index], next[destination]] = [next[destination], next[index]];
+      return next;
+    });
+  }
+  async function save() {
     const request = generation.current;
     setSaving(true);
     setError(null);
     try {
-      await fonts.select(consumer, selection);
+      await fonts.select(consumer, draft.length ? draft : null);
       if (request === generation.current) onOpenChange(false);
     } catch (reason) {
       if (request === generation.current)
@@ -109,9 +123,62 @@ export function FontPicker({
       setSaving(false);
     }
   }
+  const selectedKeys = new Set(draft.map(fontSelectionKey));
   const entries = filterFontFamilies(directory.entries, consumer, query);
   const content = (
     <View style={{ flex: 1, gap: 10, padding: 8 }}>
+      <Text className="text-muted" style={{ fontSize: 12 }}>
+        {draft.length ? "使用列表中第一个可用的字体。" : "未添加字体，使用系统默认。"}
+      </Text>
+      {draft.length > 0 ? (
+        <ScrollView
+          style={{ flexGrow: 0, flexShrink: 1, maxHeight: 144 }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {draft.map((font, index) => {
+            const name = fontSelectionName(font);
+            const key = fontSelectionKey(font);
+            return (
+              <View key={key} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Text numberOfLines={1} style={{ flex: 1 }}>
+                  {name}
+                </Text>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  accessibilityLabel={`上移 ${name}`}
+                  disabled={saving || index === 0}
+                  onPress={() => move(index, -1)}
+                >
+                  <ArrowUp size={14} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  accessibilityLabel={`下移 ${name}`}
+                  disabled={saving || index === draft.length - 1}
+                  onPress={() => move(index, 1)}
+                >
+                  <ArrowDown size={14} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  accessibilityLabel={`移除 ${name}`}
+                  disabled={saving}
+                  onPress={() =>
+                    setDraft((current) =>
+                      current.filter((entry) => fontSelectionKey(entry) !== key),
+                    )
+                  }
+                >
+                  <X size={14} />
+                </Button>
+              </View>
+            );
+          })}
+        </ScrollView>
+      ) : null}
       <Input
         value={query}
         onChangeText={setQuery}
@@ -119,20 +186,9 @@ export function FontPicker({
         accessibilityLabel="搜索本机字体"
         className="h-8 text-sm"
       />
-      <Button
-        variant={fonts[consumer].selection === null ? "secondary" : "outline"}
-        disabled={saving}
-        onPress={() => {
-          void select(null);
-        }}
-        size="sm"
-        style={{ width: "100%", justifyContent: "flex-start" }}
-      >
-        系统默认{fonts[consumer].selection === null ? " ✓" : ""}
-      </Button>
       {fonts[consumer].unavailable ? (
         <Text className="text-muted" style={{ fontSize: 12 }}>
-          当前字体不可用，已使用系统默认
+          已保存的字体均不可用，当前使用系统默认
         </Text>
       ) : null}
       {error ? (
@@ -169,26 +225,40 @@ export function FontPicker({
             <FontRow
               entry={item}
               consumer={consumer}
-              selected={
-                fontSelectionKey(fonts[consumer].selection) === fontSelectionKey(item.selection)
-              }
-              disabled={saving}
+              selected={selectedKeys.has(fontSelectionKey(item.selection))}
+              disabled={saving || selectedKeys.has(fontSelectionKey(item.selection))}
               onPress={() => {
-                void select(item.selection);
+                setDraft((current) =>
+                  current.some(
+                    (font) => fontSelectionKey(font) === fontSelectionKey(item.selection),
+                  )
+                    ? current
+                    : [...current, item.selection],
+                );
               }}
             />
           </>
         )}
       />
+      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+        <Button variant="outline" size="sm" disabled={saving} onPress={() => onOpenChange(false)}>
+          取消
+        </Button>
+        <Button size="sm" disabled={saving} onPress={() => void save()}>
+          {saving ? "保存中…" : "保存"}
+        </Button>
+      </View>
     </View>
   );
   return (
     <AdaptiveModal
       name={`font-picker-${consumer}`}
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!saving) onOpenChange(next);
+      }}
       title={consumer === "ui" ? "UI 界面字体" : "编辑器字体"}
-      dialogSize={{ width: 480, height: 520 }}
+      dialogSize={{ width: 520, height: 560 }}
     >
       {content}
     </AdaptiveModal>

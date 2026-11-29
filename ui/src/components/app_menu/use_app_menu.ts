@@ -206,7 +206,7 @@ export function useAppMenu() {
   const execute = async (action: AppMenuActionId) => {
     try {
       if (action.startsWith("workspace:")) {
-        await opening.openWorkspace(action.slice(10));
+        await opening.openRecentWorkspace(action.slice(10));
         return;
       }
       switch (action) {

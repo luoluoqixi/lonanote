@@ -1,5 +1,5 @@
-import type { FontSelection } from "@/api/commands/fonts/types";
-import { normalizeFontSelection, sameFontSelection } from "@/fonts/font_selection";
+import type { FontPreference } from "@/api/commands/fonts/types";
+import { normalizeFontPreference, sameFontPreference } from "@/fonts/font_selection";
 
 export interface SettingsPayload {
   firstSetup: boolean;
@@ -12,7 +12,7 @@ export interface SettingsPayload {
   disableLineWrap: boolean;
   sourceMode: boolean;
   linkOpenRequiresCtrl: boolean;
-  editorFont: FontSelection;
+  editorFont: FontPreference;
 }
 
 export interface GlobalSettings {
@@ -31,7 +31,7 @@ export interface GlobalSettings {
     disableLineWrap: boolean;
     sourceMode: boolean;
     linkOpenRequiresCtrl: boolean;
-    font: FontSelection;
+    font: FontPreference;
   };
 }
 
@@ -66,7 +66,10 @@ export function createDefaultGlobalSettings(): GlobalSettings {
 }
 
 export function fromSettingsPayload(
-  payload: Partial<SettingsPayload> | null | undefined,
+  payload:
+    | (Partial<Omit<SettingsPayload, "editorFont">> & { editorFont?: unknown })
+    | null
+    | undefined,
 ): GlobalSettings {
   const defaults = createDefaultGlobalSettings();
 
@@ -89,7 +92,7 @@ export function fromSettingsPayload(
       sourceMode: payload?.sourceMode ?? defaults.editorDefaults.sourceMode,
       linkOpenRequiresCtrl:
         payload?.linkOpenRequiresCtrl ?? defaults.editorDefaults.linkOpenRequiresCtrl,
-      font: normalizeFontSelection(payload?.editorFont),
+      font: normalizeFontPreference(payload?.editorFont),
     },
   };
 }
@@ -117,7 +120,7 @@ export function diffSettings(previous: GlobalSettings, next: GlobalSettings): Se
   for (const key of Object.keys(nextPayload) as Array<keyof SettingsPayload>) {
     if (
       key === "editorFont"
-        ? !sameFontSelection(oldPayload.editorFont, nextPayload.editorFont)
+        ? !sameFontPreference(oldPayload.editorFont, nextPayload.editorFont)
         : !Object.is(oldPayload[key], nextPayload[key])
     ) {
       patch[key] = nextPayload[key] as never;

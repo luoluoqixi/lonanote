@@ -46,9 +46,9 @@ pub struct Settings {
     /// 桌面端按住 Ctrl（macOS 为 Command）才打开编辑器链接。
     #[serde(default = "Settings::default_link_open_requires_ctrl")]
     pub link_open_requires_ctrl: bool,
-    /// 全局编辑器字体，None 使用系统默认。
+    /// 全局编辑器字体优先级，None 使用系统默认。
     #[serde(default, deserialize_with = "font::deserialize_selection")]
-    pub editor_font: Option<font::FontSelection>,
+    pub editor_font: Option<font::FontPreference>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -65,7 +65,7 @@ pub struct SettingsPatch {
     pub source_mode: Option<bool>,
     pub link_open_requires_ctrl: Option<bool>,
     #[serde(default, deserialize_with = "font::deserialize_patch")]
-    pub editor_font: Option<Option<font::FontSelection>>,
+    pub editor_font: Option<Option<font::FontPreference>>,
 }
 
 impl Settings {
@@ -265,6 +265,19 @@ mod tests {
         let invalid: Settings =
             serde_json::from_value(json!({"editorFont":{"platform":"bad"}})).unwrap();
         assert!(invalid.editor_font.is_none());
+    }
+
+    #[test]
+    fn editor_font_patch_preserves_fallback_order() {
+        let bundled = json!({"source":"bundled","fontId":"fira-code"});
+        let system = json!({"source":"system","platform":"macos","familyKey":"Menlo","displayName":"Menlo"});
+        let patch =
+            serde_json::from_value(json!({"editorFont": [system, null, bundled, system]})).unwrap();
+        let selected = Settings::default().apply_patch(&patch).unwrap();
+        assert_eq!(
+            serde_json::to_value(selected).unwrap()["editorFont"],
+            json!([system, bundled])
+        );
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import type { FontSelection } from "@/api/commands/fonts/types";
+import type { FontPreference, FontSelection } from "@/api/commands/fonts/types";
 
 const platforms = new Set(["windows", "macos", "linux", "android", "ios"]);
 
@@ -28,6 +28,37 @@ export function normalizeFontSelection(value: unknown): FontSelection {
 
 export function sameFontSelection(a: FontSelection, b: FontSelection): boolean {
   return JSON.stringify(normalizeFontSelection(a)) === JSON.stringify(normalizeFontSelection(b));
+}
+
+export function fontPreferenceList(preference: FontPreference): NonNullable<FontSelection>[] {
+  return Array.isArray(preference) ? preference : preference ? [preference] : [];
+}
+
+export function normalizeFontPreference(value: unknown): FontPreference {
+  if (!Array.isArray(value)) return normalizeFontSelection(value);
+  const selections = new Map<string, NonNullable<FontSelection>>();
+  for (const entry of value) {
+    const selection = normalizeFontSelection(entry);
+    if (!selection) continue;
+    const key = fontSelectionKey(selection);
+    if (!selections.has(key)) selections.set(key, selection);
+  }
+  return selections.size ? [...selections.values()] : null;
+}
+
+export function sameFontPreference(first: FontPreference, second: FontPreference): boolean {
+  const before = fontPreferenceList(first);
+  const after = fontPreferenceList(second);
+  return (
+    before.length === after.length &&
+    before.every((font, index) => sameFontSelection(font, after[index]))
+  );
+}
+
+export function fontPreferenceName(value: FontPreference): string {
+  const [first, ...fallbacks] = fontPreferenceList(value);
+  const name = fontSelectionName(first ?? null);
+  return fallbacks.length ? `${name} +${fallbacks.length}` : name;
 }
 
 export function fontSelectionKey(selection: FontSelection): string {

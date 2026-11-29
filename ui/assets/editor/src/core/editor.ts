@@ -330,7 +330,7 @@ export class LonaEditor {
         // 撤销历史
         !disableAll && enableHistory ? history() : null,
         // 替换原始光标选区
-        !disableAll && enableDrawSelection ? drawSelection() : null,
+        !disableAll && enableDrawSelection ? drawSelection({ drawRangeCursor: true }) : null,
         // 替换拖拽时的放置光标
         !disableAll && enableDropCursor ? dropCursor() : null,
         // Allow multiple cursors/selections
@@ -477,6 +477,7 @@ export class LonaEditor {
 
   setReadonly = (readOnly: boolean) => {
     if (this.#editor && this.#readOnlyEx) {
+      if (readOnly) this.setMenuCaretVisible(false);
       this.#editor.dispatch({
         effects: this.#readOnlyEx.reconfigure([
           EditorState.readOnly.of(readOnly),
@@ -484,6 +485,11 @@ export class LonaEditor {
         ]),
       });
     }
+  };
+
+  setMenuCaretVisible = (visible: boolean): void => {
+    const view = this.#editor;
+    view?.dom.classList.toggle("cm-menuCaretVisible", visible && !view.state.readOnly);
   };
 
   updatePresentation = (options: LonaEditorPresentationOptions) => {
@@ -673,6 +679,7 @@ export class LonaEditor {
 
   /** 让 CodeMirror 释放原生输入焦点，以便宿主安全收起软键盘。 */
   blur = () => {
+    this.setMenuCaretVisible(false);
     this.#editor?.contentDOM.blur();
   };
 

@@ -19,6 +19,15 @@ test("原生桥只发送三个字符串身份字段，不发送目录能力对�
 });
 
 describe("全局字体设置", () => {
+  test("按配置顺序往返保存多个字体并忽略无效项和重复项", () => {
+    const bundled = { source: "bundled" as const, fontId: "fira-code" as const };
+    const input = [bundled, null, font, { ...font, displayName: "重复" }];
+    const settings = fromSettingsPayload({ editorFont: input });
+    expect(settings.editorDefaults.font).toEqual([bundled, font]);
+    expect(toSettingsPayload(settings).editorFont).toEqual([bundled, font]);
+    const reordered = fromSettingsPayload({ editorFont: [font, bundled] });
+    expect(diffSettings(settings, reordered)).toEqual({ editorFont: [font, bundled] });
+  });
   test("旧配置和非法身份回退系统默认", () => {
     for (const value of [
       undefined,

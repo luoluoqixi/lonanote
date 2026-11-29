@@ -15,6 +15,13 @@ pub enum FontSelection {
     Bundled { #[serde(rename = "fontId")] font_id: BundledFontId },
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(untagged)]
+pub enum FontPreference {
+    Single(FontSelection),
+    Ordered(Vec<FontSelection>),
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum BundledFontId {
     #[serde(rename = "fira-code")]
@@ -49,17 +56,50 @@ fn normalize(mut value: serde_json::Value) -> Option<FontSelection> {
     Some(selection)
 }
 
+fn normalize_preference(value: serde_json::Value) -> Option<FontPreference> {
+    match value {
+        serde_json::Value::Array(entries) => {
+            let mut selections = Vec::new();
+            for selection in entries.into_iter().filter_map(normalize) {
+                let duplicate = selections
+                    .iter()
+                    .any(|existing| match (existing, &selection) {
+                        (
+                            FontSelection::System { identity: first },
+                            FontSelection::System { identity: second },
+                        ) => {
+                            first.platform == second.platform
+                                && first.family_key == second.family_key
+                        }
+                        (
+                            FontSelection::Bundled { font_id: first },
+                            FontSelection::Bundled { font_id: second },
+                        ) => first == second,
+                        _ => false,
+                    });
+                if !duplicate {
+                    selections.push(selection);
+                }
+            }
+            (!selections.is_empty()).then_some(FontPreference::Ordered(selections))
+        }
+        single => normalize(single).map(FontPreference::Single),
+    }
+}
+
 pub fn deserialize_selection<'de, D: Deserializer<'de>>(
     deserializer: D,
-) -> Result<Option<FontSelection>, D::Error> {
-    Ok(normalize(serde_json::Value::deserialize(deserializer)?))
+) -> Result<Option<FontPreference>, D::Error> {
+    Ok(normalize_preference(serde_json::Value::deserialize(
+        deserializer,
+    )?))
 }
 
 /// 外层 Some 表示字段出现过，内层 None 表示用户恢复系统默认。
 pub fn deserialize_patch<'de, D: Deserializer<'de>>(
     deserializer: D,
-) -> Result<Option<Option<FontSelection>>, D::Error> {
-    Ok(Some(normalize(serde_json::Value::deserialize(
+) -> Result<Option<Option<FontPreference>>, D::Error> {
+    Ok(Some(normalize_preference(serde_json::Value::deserialize(
         deserializer,
     )?)))
 }

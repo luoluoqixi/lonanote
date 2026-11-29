@@ -58,6 +58,7 @@ export const editorCommandCoordinator = {
       "selection.capture",
       "editor.focus",
       "editor.blur",
+      "editor.menuCaret",
     ].includes(command.type);
     if (
       !view ||

@@ -1,9 +1,9 @@
-import type { FontSelection, ResolvedFont } from "@/api/commands/fonts/types";
+import type { FontPreference, FontSelection, ResolvedFont } from "@/api/commands/fonts/types";
 
-import { sameFontSelection } from "./font_selection";
+import { fontPreferenceList, sameFontPreference } from "./font_selection";
 
 type FontState = {
-  selection: FontSelection;
+  selection: FontPreference;
   font: ResolvedFont | null;
   loading: boolean;
   unavailable: boolean;
@@ -29,11 +29,20 @@ export function createFontRuntime(deps: Dependencies) {
     state = { ...state, ...patch };
     listeners.forEach((listener) => listener());
   }
-  async function prepare(selection: FontSelection) {
-    if (!selection) return null;
-    const font = await deps.resolve(selection);
-    await deps.load(font);
-    return font;
+  async function prepare(preference: FontPreference) {
+    let failure: unknown;
+    const selections = fontPreferenceList(preference);
+    for (const selection of selections) {
+      try {
+        const font = await deps.resolve(selection);
+        await deps.load(font);
+        return font;
+      } catch (error) {
+        failure = error;
+      }
+    }
+    if (selections.length) throw failure;
+    return null;
   }
   return {
     getSnapshot: () => state,
@@ -43,8 +52,8 @@ export function createFontRuntime(deps: Dependencies) {
         listeners.delete(listener);
       };
     },
-    async observe(selection: FontSelection, refresh = false) {
-      if (observed && !refresh && sameFontSelection(state.selection, selection)) return;
+    async observe(selection: FontPreference, refresh = false) {
+      if (observed && !refresh && sameFontPreference(state.selection, selection)) return;
       observed = true;
       const request = ++generation;
       publish({ selection, loading: true, error: null });
@@ -56,7 +65,7 @@ export function createFontRuntime(deps: Dependencies) {
           publish({ font: null, loading: false, unavailable: true, error: String(error) });
       }
     },
-    async select(selection: FontSelection, save: (selection: FontSelection) => Promise<void>) {
+    async select(selection: FontPreference, save: (selection: FontPreference) => Promise<void>) {
       const request = ++generation;
       publish({ loading: true, error: null });
       try {

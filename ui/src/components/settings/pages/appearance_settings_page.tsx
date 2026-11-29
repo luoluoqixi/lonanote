@@ -18,7 +18,7 @@ import {
 
 import { resolveDesktopMenuBackend } from "@/api/common/desktop_menu_policy";
 import { isTauri, os } from "@/api/common/platform";
-import { fontSelectionName } from "@/fonts/font_selection";
+import { fontPreferenceName } from "@/fonts/font_selection";
 import { useLayoutMode } from "@/hooks/layout";
 import { useColorSchemeSettings, useUiPreferences } from "@/hooks/settings";
 import { useFontSettings } from "@/hooks/settings/use_font_settings";
@@ -106,7 +106,7 @@ export function AppearanceSettingsPage({
         <NativeListItem
           {...presentation.item}
           title="编辑器字体"
-          value={fontSelectionName(fonts.editor.selection)}
+          value={fontPreferenceName(fonts.editor.selection)}
           valueColor={theme.accent}
           trailing={<ChevronsUpDown color={theme.accent} size={16} />}
           onPress={() => {
@@ -117,7 +117,7 @@ export function AppearanceSettingsPage({
         <NativeListItem
           {...presentation.item}
           title="UI 界面字体"
-          value={fontSelectionName(fonts.ui.selection)}
+          value={fontPreferenceName(fonts.ui.selection)}
           valueColor={theme.accent}
           trailing={<ChevronsUpDown color={theme.accent} size={16} />}
           onPress={() => {

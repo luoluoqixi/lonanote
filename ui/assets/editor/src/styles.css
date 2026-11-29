@@ -64,6 +64,15 @@ body {
   background: var(--lonanote-editor-canvas);
 }
 
+.cm-editor.cm-menuCaretVisible:not(.cm-focused) > .cm-scroller > .cm-cursorLayer {
+  animation-name: none !important;
+  opacity: 1;
+}
+
+.cm-editor.cm-menuCaretVisible:not(.cm-focused) > .cm-scroller > .cm-cursorLayer .cm-cursor {
+  display: block;
+}
+
 /* WKWebView 的 iframe 文档滚动条在页签隐藏后可能停止绘制，改由普通元素承载原生滚动。 */
 html[data-platform="macos"],
 html[data-platform="macos"] body {

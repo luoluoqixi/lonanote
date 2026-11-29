@@ -53,7 +53,9 @@ mock.module("react-native", () => ({ ...RNW, View }));
 mock.module("uniwind", () => ({ withUniwind: (value) => value }));
 mock.module("lucide-react-native", () =>
   Object.fromEntries(
-    ["Check", "CheckCircle2", "ChevronRight", "Circle"].map((key) => [key, () => null]),
+    ["ArrowDown", "ArrowUp", "Check", "CheckCircle2", "ChevronRight", "Circle", "X"].map(
+      (key) => [key, () => null],
+    ),
   ),
 );
 mock.module("@react-navigation/native", () => ({
@@ -233,7 +235,14 @@ test("编辑器候选用 UI 可注册的 family 预览，不能预览的候选�
   await act(async () => {
     editorOnly.click();
   });
-  expect(saved).toEqual([{ consumer: "editor", selection: entries[2].selection }]);
+  expect(saved).toEqual([]);
+  await act(async () => row.click());
+  await act(async () => document.querySelector('button[aria-label="上移 示例衬线"]').click());
+  const save = [...document.querySelectorAll("button")].find((button) => button.textContent === "保存");
+  await act(async () => save.click());
+  expect(saved).toEqual([
+    { consumer: "editor", selection: [entries[0].selection, entries[2].selection] },
+  ]);
 });
 
 test("桌面 SettingsList 与库默认 NativeList 使用相同卡片样式", async () => {

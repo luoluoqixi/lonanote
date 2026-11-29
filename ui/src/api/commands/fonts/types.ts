@@ -9,6 +9,7 @@ export type SystemFontSelection = {
   displayName: string;
 };
 export type FontSelection = null | SystemFontSelection | { source: "bundled"; fontId: "fira-code" };
+export type FontPreference = FontSelection | NonNullable<FontSelection>[];
 export type FontCapability = { available: true } | { available: false; reason: string };
 export type FontFamilyEntry = {
   selection: NonNullable<FontSelection>;

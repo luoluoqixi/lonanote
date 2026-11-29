@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
-import type { FontConsumer, FontSelection } from "@/api/commands/fonts/types";
-import { fontSelectionIdentity } from "@/fonts/font_selection";
+import type { FontConsumer, FontPreference } from "@/api/commands/fonts/types";
+import { normalizeFontPreference } from "@/fonts/font_selection";
 import { fontRuntimes } from "@/stores/font_store";
 
 import { useGlobalSettings } from "./use_global_settings";
@@ -16,22 +16,19 @@ export function useFontSettings() {
   return {
     ui: uiState,
     editor: editorState,
-    async select(consumer: FontConsumer, selection: FontSelection) {
-      await fontRuntimes[consumer].select(
-        selection === null ? null : fontSelectionIdentity(selection),
-        async (font) => {
-          if (consumer === "ui")
-            await ui.updateAndSave((current) => ({
-              ...current,
-              appearance: { ...current.appearance, font },
-            }));
-          else
-            await global.updateAndSave((current) => ({
-              ...current,
-              editorDefaults: { ...current.editorDefaults, font },
-            }));
-        },
-      );
+    async select(consumer: FontConsumer, selection: FontPreference) {
+      await fontRuntimes[consumer].select(normalizeFontPreference(selection), async (font) => {
+        if (consumer === "ui")
+          await ui.updateAndSave((current) => ({
+            ...current,
+            appearance: { ...current.appearance, font },
+          }));
+        else
+          await global.updateAndSave((current) => ({
+            ...current,
+            editorDefaults: { ...current.editorDefaults, font },
+          }));
+      });
     },
   };
 }

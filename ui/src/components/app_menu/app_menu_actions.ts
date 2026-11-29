@@ -11,6 +11,16 @@ export function createSingleFlight() {
   };
 }
 
+export async function openWorkspaceAfterPrompt(actions: {
+  prompt(): Promise<string>;
+  openCurrent(): Promise<void>;
+  openNew(): Promise<void>;
+}) {
+  const choice = await actions.prompt();
+  if (choice === "current") await actions.openCurrent();
+  if (choice === "new") await actions.openNew();
+}
+
 export async function saveDocuments(
   ids: readonly string[],
   save: (id: string) => Promise<void | "saved" | "cancelled">,

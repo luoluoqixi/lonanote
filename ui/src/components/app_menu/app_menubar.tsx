@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { Menubar, type MenubarItemData, Text, useUiTheme } from "rn-ui-kit";
 
 import { isWeb } from "@/api/common/platform";
+import { retainEditorMenuCaret } from "@/components/editor/controllers/editor_menu_lifecycle";
 
 import { DESKTOP_MENUBAR_SIZE } from "../common/consts";
 import { useAppMenuContext } from "./app_menu_host";
@@ -14,6 +15,10 @@ export function AppMenubar({ compact }: { compact: boolean }) {
   const theme = useUiTheme();
   const { height } = useWindowDimensions();
   const [value, setValue] = useState<string>();
+  const open = Boolean(value);
+  useEffect(() => {
+    if (isWeb() && open) return retainEditorMenuCaret();
+  }, [open]);
   const capture = () => {
     if (!value) captureEditTarget();
   };

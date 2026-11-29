@@ -94,6 +94,32 @@ function createEditor(text = "短文", readOnly = false, filePath?: string) {
   return { editor, root, view };
 }
 
+test("菜单光标保留原选区和菜单焦点，编辑权限撤销后清除", () => {
+  const { editor, root, view } = createEditor("测试光标");
+  const menu = document.createElement("button");
+  document.body.append(menu);
+  try {
+    view.focus();
+    view.dispatch({ selection: { anchor: 1, head: 3 } });
+    menu.focus();
+    editor.setMenuCaretVisible(true);
+    assert.equal(document.activeElement, menu);
+    assert.equal(view.state.selection.main.head, 3);
+    assert.equal(view.dom.classList.contains("cm-menuCaretVisible"), true);
+    editor.setMenuCaretVisible(false);
+    assert.equal(view.dom.classList.contains("cm-menuCaretVisible"), false);
+    editor.setMenuCaretVisible(true);
+    editor.setReadonly(true);
+    assert.equal(view.dom.classList.contains("cm-menuCaretVisible"), false);
+    editor.setMenuCaretVisible(true);
+    assert.equal(view.dom.classList.contains("cm-menuCaretVisible"), false);
+  } finally {
+    editor.destroy();
+    root.remove();
+    menu.remove();
+  }
+});
+
 test("切换字体保留真实 EditorView、草稿、选区与撤销历史", async () => {
   const { editor, root, view } = createEditor("初始", false, "note.md");
   const controller = createFontPresentation({

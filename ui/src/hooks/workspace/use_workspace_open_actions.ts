@@ -10,7 +10,10 @@ import {
   workspace,
 } from "@/api/commands/workspace";
 import { getFileName, isDesktop, isTauri } from "@/api/common";
-import { createSingleFlight } from "@/components/app_menu/app_menu_actions";
+import {
+  createSingleFlight,
+  openWorkspaceAfterPrompt,
+} from "@/components/app_menu/app_menu_actions";
 import { confirmExternalIdRegeneration } from "@/components/workspaces/workspace_select/scan_id_conflict_dialog";
 import { notifyWorkspaceOpenError } from "@/components/workspaces/workspace_select/workspace_open_feedback";
 import { useEditorCloseActions } from "@/hooks/editor/use_editor_close_actions";
@@ -132,13 +135,34 @@ export function useWorkspaceOpenActions(
         setBusy(false);
       }
     });
+  const openNewWindow = async (id: string) => {
+    await multiWindow.createWindow(id);
+    await refreshWorkspaces();
+  };
   return {
     busy,
     openInNewWindow: (id: string) =>
       perform(async () => {
-        await multiWindow.createWindow(id);
-        await refreshWorkspaces();
+        await openNewWindow(id);
         onWorkspaceOpened();
+      }),
+    openRecentWorkspace: (id: string) =>
+      perform(async () => {
+        if (!isDesktop() || !isTauri()) return openTargetWorkspace(id);
+        await openWorkspaceAfterPrompt({
+          prompt: () =>
+            confirmNative({
+              title: "打开最近的工作区",
+              message: "要在哪个窗口打开此工作区？",
+              buttons: [
+                { key: "cancel", style: "cancel", text: "取消" },
+                { key: "new", text: "在新窗口打开" },
+                { key: "current", text: "在当前窗口打开" },
+              ],
+            }),
+          openCurrent: () => openTargetWorkspace(id),
+          openNew: () => openNewWindow(id),
+        });
       }),
     openWorkspace: (id: string) => perform(() => openTargetWorkspace(id)),
     openFolder: () =>
