@@ -7,6 +7,8 @@ use tauri::{
     AppHandle, Emitter, Manager, WebviewWindow,
 };
 
+use super::editor_window::EDITOR_WINDOW_LABEL_PREFIX;
+
 #[derive(Clone, serde::Deserialize)]
 pub struct MenuGroup {
     title: String,
@@ -31,14 +33,22 @@ enum MenuNode {
 static WINDOW_MENUS: LazyLock<Mutex<HashMap<String, Menu<tauri::Wry>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 static FALLBACK_MENU: std::sync::OnceLock<Menu<tauri::Wry>> = std::sync::OnceLock::new();
+static AUXILIARY_EDITOR_MENU: std::sync::OnceLock<Menu<tauri::Wry>> = std::sync::OnceLock::new();
+
+enum MenuContent<'a> {
+    Workspace(&'a [MenuGroup]),
+    AuxiliaryEditor,
+}
 
 pub fn init(app: &AppHandle) -> tauri::Result<()> {
     if !cfg!(target_os = "macos") {
         return Ok(());
     }
-    let fallback = build_menu(app, &[])?;
+    let fallback = build_menu(app, MenuContent::Workspace(&[]))?;
+    let auxiliary = build_menu(app, MenuContent::AuxiliaryEditor)?;
     app.set_menu(fallback.clone())?;
     let _ = FALLBACK_MENU.set(fallback);
+    let _ = AUXILIARY_EDITOR_MENU.set(auxiliary);
     app.on_menu_event(|app, event| {
         let Some(action) = event.id().as_ref().strip_prefix("lonanote:") else {
             return;
@@ -50,7 +60,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
                     if super::window_close::CLOSE_ACTIVE.load(std::sync::atomic::Ordering::SeqCst) {
                         return;
                     }
-                    let monitor = focused_window(&app)
+                    let monitor = focused_window(&app, None)
                         .and_then(|window| window.current_monitor().ok().flatten());
                     let label = format!("workspace-window-{}", uuid::Uuid::new_v4());
                     if let Err(error) =
@@ -68,8 +78,17 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
                     }
                 });
             }
+            "closeEditorWindow" => {
+                if let Some(window) = focused_window(app, None)
+                    .filter(|window| window.label().starts_with(EDITOR_WINDOW_LABEL_PREFIX))
+                {
+                    if let Err(error) = window.close() {
+                        log::error!("原生菜单关闭辅助编辑器窗口失败：{error}");
+                    }
+                }
+            }
             action => {
-                if let Some(window) = focused_window(app) {
+                if let Some(window) = focused_window(app, None) {
                     let _ = window.emit_to(
                         tauri::EventTarget::webview_window(window.label()),
                         "lonanote://menu-action",
@@ -82,52 +101,67 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-fn focused_window(app: &AppHandle) -> Option<WebviewWindow> {
-    app.webview_windows()
-        .into_values()
-        .find(|window| window.is_focused().unwrap_or(false))
+fn focused_window(app: &AppHandle, excluded_label: Option<&str>) -> Option<WebviewWindow> {
+    app.webview_windows().into_values().find(|window| {
+        Some(window.label()) != excluded_label && window.is_focused().unwrap_or(false)
+    })
 }
 
 #[tauri::command]
 pub fn update_window_menu(window: WebviewWindow, groups: Vec<MenuGroup>) -> Result<(), String> {
-    if !cfg!(target_os = "macos") {
+    if !cfg!(target_os = "macos") || window.label().starts_with(EDITOR_WINDOW_LABEL_PREFIX) {
         return Ok(());
     }
-    let menu = build_menu(window.app_handle(), &groups).map_err(|error| error.to_string())?;
-    WINDOW_MENUS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .insert(window.label().to_string(), menu.clone());
-    if window.is_focused().unwrap_or(false) {
-        window
-            .app_handle()
-            .set_menu(menu)
-            .map_err(|error| error.to_string())?;
-    }
-    Ok(())
+    let menu = build_menu(window.app_handle(), MenuContent::Workspace(&groups))
+        .map_err(|error| error.to_string())?;
+    window
+        .clone()
+        .run_on_main_thread(move || {
+            let app = window.app_handle();
+            if app.get_webview_window(window.label()).is_none() {
+                return;
+            }
+            WINDOW_MENUS
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .insert(window.label().to_string(), menu);
+            if window.is_focused().unwrap_or(false) {
+                activate(app, window.label());
+            }
+        })
+        .map_err(|error| error.to_string())
 }
 
 pub fn activate(app: &AppHandle, label: &str) {
     if !cfg!(target_os = "macos") {
         return;
     }
-    let menu = WINDOW_MENUS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .get(label)
-        .cloned()
-        .or_else(|| FALLBACK_MENU.get().cloned());
+    let menu = if label.starts_with(EDITOR_WINDOW_LABEL_PREFIX) {
+        AUXILIARY_EDITOR_MENU.get().cloned()
+    } else {
+        WINDOW_MENUS
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .get(label)
+            .cloned()
+            .or_else(|| FALLBACK_MENU.get().cloned())
+    };
     if let Some(menu) = menu {
-        let _ = app.set_menu(menu);
+        if let Err(error) = app.set_menu(menu) {
+            log::error!("切换原生菜单失败：window={label}，{error}");
+        }
     }
 }
 
 pub fn release(app: &AppHandle, label: &str) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
     WINDOW_MENUS
         .lock()
         .unwrap_or_else(|error| error.into_inner())
         .remove(label);
-    if let Some(window) = focused_window(app) {
+    if let Some(window) = focused_window(app, Some(label)) {
         activate(app, window.label());
     } else if let Some(menu) = FALLBACK_MENU.get() {
         let _ = app.set_menu(menu.clone());
@@ -188,12 +222,14 @@ fn append_nodes(
     Ok(())
 }
 
-fn build_menu(app: &AppHandle, groups: &[MenuGroup]) -> tauri::Result<Menu<tauri::Wry>> {
+fn build_menu(app: &AppHandle, content: MenuContent<'_>) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
     let application = Submenu::new(app, "LonaNote", true)?;
-    application.append(&action_item(app, "关于 LonaNote", "about", true, None)?)?;
-    application.append(&action_item(app, "设置…", "settings", true, Some("Cmd+,"))?)?;
-    application.append(&PredefinedMenuItem::separator(app)?)?;
+    if matches!(content, MenuContent::Workspace(_)) {
+        application.append(&action_item(app, "关于 LonaNote", "about", true, None)?)?;
+        application.append(&action_item(app, "设置…", "settings", true, Some("Cmd+,"))?)?;
+        application.append(&PredefinedMenuItem::separator(app)?)?;
+    }
     application.append(&PredefinedMenuItem::services(app, None)?)?;
     application.append(&PredefinedMenuItem::hide(app, None)?)?;
     application.append(&PredefinedMenuItem::hide_others(app, None)?)?;
@@ -207,24 +243,45 @@ fn build_menu(app: &AppHandle, groups: &[MenuGroup]) -> tauri::Result<Menu<tauri
         Some("Cmd+Q"),
     )?)?;
     menu.append(&application)?;
-    if groups.is_empty() {
-        let file = Submenu::new(app, "文件", true)?;
-        file.append(&action_item(
-            app,
-            "新建窗口",
-            "newWindow",
-            true,
-            Some("Cmd+Shift+N"),
-        )?)?;
-        menu.append(&file)?;
-    } else {
-        for group in groups {
-            let submenu = Submenu::new(app, &group.title, true)?;
-            append_nodes(app, &submenu, &group.items)?;
-            menu.append(&submenu)?;
+    match content {
+        MenuContent::Workspace([]) => {
+            let file = Submenu::new(app, "文件", true)?;
+            file.append(&action_item(
+                app,
+                "新建窗口",
+                "newWindow",
+                true,
+                Some("Cmd+Shift+N"),
+            )?)?;
+            menu.append(&file)?;
+        }
+        MenuContent::Workspace(groups) => {
+            for group in groups {
+                let submenu = Submenu::new(app, &group.title, true)?;
+                append_nodes(app, &submenu, &group.items)?;
+                menu.append(&submenu)?;
+            }
+        }
+        MenuContent::AuxiliaryEditor => {
+            let edit = Submenu::new(app, "编辑", true)?;
+            edit.append(&PredefinedMenuItem::cut(app, Some("剪切"))?)?;
+            edit.append(&PredefinedMenuItem::copy(app, Some("复制"))?)?;
+            edit.append(&PredefinedMenuItem::paste(app, Some("粘贴"))?)?;
+            edit.append(&PredefinedMenuItem::select_all(app, Some("全选"))?)?;
+            menu.append(&edit)?;
         }
     }
     let windows = Submenu::new(app, "窗口", true)?;
+    if matches!(content, MenuContent::AuxiliaryEditor) {
+        windows.append(&action_item(
+            app,
+            "关闭窗口",
+            "closeEditorWindow",
+            true,
+            Some("Cmd+W"),
+        )?)?;
+        windows.append(&PredefinedMenuItem::separator(app)?)?;
+    }
     windows.append(&PredefinedMenuItem::minimize(app, None)?)?;
     windows.append(&PredefinedMenuItem::fullscreen(app, None)?)?;
     windows.append(&PredefinedMenuItem::bring_all_to_front(app, None)?)?;

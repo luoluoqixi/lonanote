@@ -5,6 +5,8 @@ use anyhow::{Context, Result};
 use serde_json::Value;
 use tauri::{Emitter, Manager, WebviewWindow, WebviewWindowBuilder};
 
+pub(super) const EDITOR_WINDOW_LABEL_PREFIX: &str = "editor-window-";
+
 pub fn create_editor_window(
     owner: &WebviewWindow,
     transfer_id: &str,
@@ -26,7 +28,7 @@ fn create(
         !super::window_close::CLOSE_ACTIVE.load(std::sync::atomic::Ordering::SeqCst),
         "正在确认窗口关闭，请稍后重试"
     );
-    let label = format!("editor-window-{}", uuid::Uuid::new_v4());
+    let label = format!("{EDITOR_WINDOW_LABEL_PREFIX}{}", uuid::Uuid::new_v4());
     let bootstrap = {
         let mut sessions = EDITOR_WINDOW_SESSIONS
             .lock()
@@ -104,6 +106,9 @@ fn create(
     };
     let close_app = app.clone();
     window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Focused(true)) {
+            super::app_menu::activate(&close_app, &label);
+        }
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
             let app = close_app.clone();
@@ -116,6 +121,7 @@ fn create(
         }
         if matches!(event, tauri::WindowEvent::Destroyed) {
             super::window_close::cleanup_window(&label);
+            super::app_menu::release(&close_app, &label);
             crate::commands::window_callbacks::cleanup_callbacks(&label);
             let mut sessions = EDITOR_WINDOW_SESSIONS
                 .lock()
