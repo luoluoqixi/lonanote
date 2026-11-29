@@ -1,3 +1,118 @@
+export type LicenseEntry = {
+  name: string;
+  versions: string[];
+  licenses: string[];
+  sections: string[];
+};
+
+const sectionHeading = /^===== (.+?) =====\r?$/gm;
+const packageLine = /^(npm|cargo|asset): ([^\r\n]+)\r?$/m;
+const packageVersion = /^(.+?) (\d[\w.+-]*|github:\S+)(?: \((.+)\))?$/;
+const headingVersion = /^(.+?) (\d[\w.+-]*(?:, \d[\w.+-]*)*|github:\S+)$/;
+const cratePath = /^([\w.-]+?)-(\d[\w.+-]*)\//;
+const licenseNames = new Map([
+  ["0BSD", "0BSD"],
+  ["Apache", "Apache-2.0"],
+  ["BSD-2-Clause", "BSD-2-Clause"],
+  ["BSD-3-Clause", "BSD-3-Clause"],
+  ["MIT", "MIT"],
+  ["Unlicense", "Unlicense"],
+]);
+
+function sectionLicenseNames(text: string) {
+  const licenses = new Set<string>();
+  for (const match of text.matchAll(
+    /^(?:--- LICENSE-([\w-]+)(?:\.[\w]+)? ---|[ \t]*(?:# )?(?:The )?(MIT|ISC|BSD [23]-Clause) License(?: \(MIT\))?|[ \t]*Apache License\r?\n[ \t]*Version 2\.0, January 2004)[ \t]*\r?$/gim,
+  )) {
+    const name = match[1]
+      ? [...licenseNames].find(([label]) => label.toLowerCase() === match[1].toLowerCase())?.[1]
+      : (match[2]?.replace(/ /g, "-") ?? "Apache-2.0");
+    if (name) licenses.add(name);
+  }
+  return [...licenses];
+}
+
+function sectionPackages(heading: string, body: string) {
+  const packages: { name: string; versions: string[]; license?: string }[] = [];
+  let metadata = body.trimStart();
+  while (
+    metadata.startsWith("npm: ") ||
+    metadata.startsWith("cargo: ") ||
+    metadata.startsWith("asset: ")
+  ) {
+    const line = packageLine.exec(metadata);
+    if (!line || line.index !== 0) break;
+    const match = packageVersion.exec(line[2]);
+    if (match) packages.push({ name: match[1], versions: [match[2]], license: match[3] });
+    metadata = metadata.slice(line[0].length).trimStart();
+  }
+  if (metadata.startsWith("Components: ")) {
+    for (const label of metadata.slice(12).split(/\r?\n/, 1)[0].split(", ")) {
+      const match = packageVersion.exec(label);
+      if (match) packages.push({ name: match[1], versions: [match[2]], license: match[3] });
+    }
+  }
+  if (packages.length > 0) return packages;
+
+  const label = heading.split(" — ", 1)[0];
+  const crate = cratePath.exec(label);
+  if (crate) return [{ name: crate[1], versions: [crate[2]] }];
+  const match = headingVersion.exec(label);
+  return match
+    ? [{ name: match[1], versions: match[2].split(", ") }]
+    : [{ name: label, versions: [] }];
+}
+
+export function parseLicenses(text: string): LicenseEntry[] {
+  const entries = new Map<
+    string,
+    {
+      versions: Set<string>;
+      declared: Set<string>;
+      inferred: Set<string>;
+      sections: Set<string>;
+    }
+  >();
+  const headings = [...text.matchAll(sectionHeading)];
+  for (const [index, heading] of headings.entries()) {
+    const name = heading[1];
+    if (
+      name === "Additional Third-Party Notices" ||
+      name === "Previously Collected Third-Party Notices"
+    )
+      continue;
+    const end = headings[index + 1]?.index ?? text.length;
+    const body = text.slice(heading.index + heading[0].length, end);
+    if (!body.trim()) continue;
+    const section = text.slice(heading.index, end).trimEnd();
+    const inferred = sectionLicenseNames(section);
+    for (const item of sectionPackages(name, body)) {
+      let entry = entries.get(item.name);
+      if (!entry) {
+        entry = {
+          versions: new Set(),
+          declared: new Set(),
+          inferred: new Set(),
+          sections: new Set(),
+        };
+        entries.set(item.name, entry);
+      }
+      item.versions.forEach((version) => entry.versions.add(version));
+      if (item.license) entry.declared.add(item.license);
+      inferred.forEach((license) => entry.inferred.add(license));
+      entry.sections.add(section);
+    }
+  }
+  return [...entries]
+    .sort(([left], [right]) => left.localeCompare(right, "en", { sensitivity: "base" }))
+    .map(([name, { versions, declared, inferred, sections }]) => ({
+      name,
+      versions: [...versions].sort(),
+      licenses: [...(declared.size ? declared : inferred)],
+      sections: [...sections],
+    }));
+}
+
 /** 长文本虚拟化显示；不在分页处增删字符，也不拆开 UTF-16 代理对。 */
 export function licenseTextBlocks(text: string): { id: string; text: string }[] {
   const blocks: { id: string; text: string }[] = [];

@@ -2,13 +2,13 @@ import { afterEach, expect, mock, test } from "bun:test";
 import { Window } from "happy-dom";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import React, { act } from "react";
 
-import { licenseTextBlocks } from "../src/components/settings/licenses_model";
+import * as licensesModel from "../src/components/settings/licenses_model";
 import { settingsNavigation } from "../src/components/settings/settings_navigation";
 import {
   cargoDependencies,
@@ -36,17 +36,38 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
   mock.module("react-native", () => rn);
   mock.module("rn-ui-kit", () => ({
     Text: rn.Text,
+    SearchField: ({ value, onChangeText, placeholder }) => (
+      <input
+        value={value}
+        onInput={(event) => onChangeText(event.currentTarget.value)}
+        placeholder={placeholder}
+      />
+    ),
+    NativeListItem: ({ title, subtitle, onPress }) => (
+      <button onClick={onPress}>
+        <span>{title}</span>
+        <span>{subtitle}</span>
+      </button>
+    ),
+    NativeListSection: ({ children }) => <section>{children}</section>,
     Button: ({ onPress, children, ...props }) => (
       <rn.Pressable accessibilityRole="button" onPress={onPress} {...props}>
         <rn.Text>{children}</rn.Text>
       </rn.Pressable>
     ),
   }));
-  const direct = "Direct licenses\nCopyright Example\r\n<script>text only</script>\n";
-  const all = direct + "\nAll licenses\nCopyright Indirect\n" + "License text\n".repeat(2000);
+  mock.module("../src/components/settings/settings_list", () => ({ SettingsList: rn.ScrollView }));
+  mock.module("../src/components/settings/use_settings_presentation", () => ({
+    useSettingsPresentation: () => ({ desktop: true, item: {}, section: {} }),
+  }));
+  const zeta =
+    "===== Zeta =====\nnpm: Zeta 2.0.0 (MIT)\n\nCopyright Example\r\n<script>text only</script>";
+  const all =
+    zeta + "\n\n===== alpha 1.0.0 =====\n\nComponents: alpha 1.0.0\n\nCopyright Indirect\n";
   let copied = "",
     failCopy = false,
-    error: string | null = null;
+    error: string | null = null,
+    licenseText = all;
   const messages: string[] = [];
   mock.module("../src/api/commands/system", () => ({
     clipboard: {
@@ -60,55 +81,90 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     useToast: () => ({ toast: { info: (m) => messages.push(m), error: (m) => messages.push(m) } }),
   }));
   mock.module("../src/hooks/settings/use_license_text", () => ({
-    useLicenseText: (scope) => ({
-      text: error ? "" : scope === "direct" ? direct : all,
+    useLicenseText: () => ({
+      text: error ? "" : licenseText,
       error,
       loading: false,
     }),
   }));
   const { LicensesSettingsPage } =
     await import("../src/components/settings/pages/licenses_settings_page");
-  test("UI 仅显示两份原文，切换复制准确，错误可见且 HTML 不执行", async () => {
+  test("UI 显示排序后的可搜索列表，支持逐项查看、返回和复制原文", async () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
     const button = (label: string) =>
-      [...host.querySelectorAll('[role="button"]')].find((node) => node.textContent === label)!;
+      [...host.querySelectorAll('button, [role="button"]')].find(
+        (node) => node.textContent === label,
+      )!;
+    const click = (element: Element) =>
+      act(() => element.dispatchEvent(new win.MouseEvent("click", { bubbles: true })));
     try {
       await act(() => root.render(<LicensesSettingsPage />));
-      expect(host.textContent).toContain(direct);
-      expect(host.textContent).not.toContain("Copyright Indirect");
-      expect(host.querySelector("script")).toBeNull();
-      await act(async () => {
-        button("复制").dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-      });
-      expect(copied).toBe(direct);
-      await act(() =>
-        button("全部开源许可").dispatchEvent(new win.MouseEvent("click", { bubbles: true })),
-      );
-      expect(host.textContent).toContain("Copyright Indirect");
-      await act(async () => {
-        button("复制").dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-      });
+      expect(
+        [...host.querySelectorAll("section button span:first-child")].map(
+          (node) => node.textContent,
+        ),
+      ).toEqual(["alpha", "Zeta"]);
+      expect(host.textContent).not.toContain("Copyright Example");
+      await click(button("复制全部"));
       expect(copied).toBe(all);
+      const search = host.querySelector("input")!;
+      await act(() => {
+        search.value = "mIt";
+        search.dispatchEvent(new win.Event("input", { bubbles: true }));
+      });
+      expect(host.querySelector("section")?.textContent).toBe("Zeta2.0.0 · MIT");
+      await click(button("Zeta2.0.0 · MIT"));
+      expect(host.textContent).toContain("Copyright Example");
+      expect(host.querySelector("script")).toBeNull();
+      await click(button("复制"));
+      expect(copied).toBe(zeta);
       failCopy = true;
       messages.length = 0;
-      await act(async () => {
-        button("复制").dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-      });
+      await click(button("复制"));
       expect(messages).toEqual(["复制失败"]);
+      await click(button("返回"));
+      expect(host.querySelector("input")?.value).toBe("mIt");
       error = "读取开源许可失败";
-      await act(() =>
-        button("开源许可").dispatchEvent(new win.MouseEvent("click", { bubbles: true })),
-      );
+      await act(() => root.render(<LicensesSettingsPage />));
       expect(host.textContent).toContain(error);
-      expect(host.querySelector("input")).toBeNull();
     } finally {
       await act(() => root.unmount());
       host.remove();
+      error = null;
+    }
+  });
+
+  test("首次打开渲染全部项目，搜索能打开最后一项的许可详情", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const visited: unknown[] = [];
+    licenseText = Array.from(
+      { length: 96 },
+      (_, index) =>
+        `===== dependency-${String(index).padStart(2, "0")} 1.0.0 =====\nCopyright Example`,
+    ).join("\n\n");
+    try {
+      await act(() =>
+        root.render(<LicensesSettingsPage onNavigate={(...args) => visited.push(args)} />),
+      );
+      expect(host.querySelectorAll("section button")).toHaveLength(96);
+      expect(host.textContent).toContain("dependency-95");
+      await act(() => {
+        const search = host.querySelector("input")!;
+        search.value = "dependency-95";
+        search.dispatchEvent(new win.Event("input", { bubbles: true }));
+      });
+      const match = host.querySelector("section button")!;
+      expect(match.textContent).toContain("dependency-95");
+      await act(() => match.dispatchEvent(new win.MouseEvent("click", { bubbles: true })));
+      expect(visited).toEqual([["licenseDetails", { name: "dependency-95" }]]);
+    } finally {
+      await act(() => root.unmount());
+      host.remove();
+      licenseText = all;
     }
   });
 } else {
@@ -180,7 +236,7 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     expect(dependencies.map((d) => d.name).sort()).toEqual(["serde", "windows"]);
     expect(dependencies.every((d) => d.text.includes("Copyright"))).toBe(true);
   });
-  test("生成两份 TXT，重跑原样保留完整文本补充区，损坏的分隔行不会被覆盖", async () => {
+  test("只生成 ALL_LICENSES.txt，重跑原样保留补充声明并保护损坏的分隔行", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "license-output-"));
     roots.push(root);
     const marker = "\n\n===== Additional Third-Party Notices =====\n\n";
@@ -190,14 +246,12 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     ];
     await writeFile(path.join(root, "ALL_LICENSES.txt"), "旧的直接依赖正文" + marker + preserved);
     const files = await generateLicenses(dependencies, root);
-    expect(files.sort()).toEqual(["ALL_LICENSES.txt", "LICENSES.txt"]);
-    const direct = await readFile(path.join(root, "LICENSES.txt"), "utf8");
+    expect(files).toEqual(["ALL_LICENSES.txt"]);
+    expect(await readdir(root)).toEqual(["ALL_LICENSES.txt"]);
     const complete = await readFile(path.join(root, "ALL_LICENSES.txt"), "utf8");
-    expect(direct).toContain("Copyright Example\n");
-    expect(complete).toBe(direct + marker + preserved);
-    await writeFile(path.join(root, "LICENSES.txt"), "stale");
+    expect(complete).toContain("Copyright Example\n");
+    expect(complete.endsWith(marker + preserved)).toBe(true);
     await generateLicenses(dependencies, root);
-    expect(await readFile(path.join(root, "LICENSES.txt"), "utf8")).toBe(direct);
     expect(await readFile(path.join(root, "ALL_LICENSES.txt"), "utf8")).toBe(complete);
     await writeFile(path.join(root, "ALL_LICENSES.txt"), "分隔行被意外删除，仍需保留的声明");
     await expect(generateLicenses(dependencies, root)).rejects.toThrow("分隔");
@@ -318,19 +372,10 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
   }));
   const { createLicenseTextLoader, loadLicenseText } =
     await import("../src/hooks/settings/license_text_data");
-  test("两份 TXT 延迟本地加载并分别缓存，不注册 Metro 异步 JS bundle", async () => {
-    const first = loadLicenseText("direct");
-    expect(loadLicenseText("direct")).toBe(first);
+  test("完整 TXT 延迟本地加载并缓存", async () => {
+    const first = loadLicenseText();
+    expect(loadLicenseText()).toBe(first);
     expect(await first).toBe("Bundled TXT");
-    expect(loadLicenseText("all")).not.toBe(first);
-    const source = await readFile(
-      new URL("../src/hooks/settings/license_text_data.ts", import.meta.url),
-      "utf8",
-    );
-    expect(source).toContain("LICENSES.txt");
-    expect(source).toContain("ALL_LICENSES.txt");
-    expect(source).not.toMatch(/\bimport\s*\(/);
-    expect(source).not.toContain(".json");
   });
   test("许可资源读取失败后允许重试", async () => {
     let attempts = 0;
@@ -338,17 +383,58 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
       if (++attempts === 1) throw new Error("failed");
       return "retry";
     });
-    await expect(load("all")).rejects.toThrow("failed");
-    expect(await load("all")).toBe("retry");
+    await expect(load()).rejects.toThrow("failed");
+    expect(await load()).toBe("retry");
   });
 
   test("长文本分段不丢原文，不拆开 emoji，空文本没有虚拟项", () => {
     const text = "A".repeat(8191) + "🐱" + "B".repeat(8194) + "\r\nCopyright";
-    const blocks = licenseTextBlocks(text);
+    const blocks = licensesModel.licenseTextBlocks(text);
     expect(blocks.map((block) => block.text).join("")).toBe(text);
     expect(blocks[0].text).toHaveLength(8191);
     expect(new Set(blocks.map((block) => block.id)).size).toBe(blocks.length);
-    expect(licenseTextBlocks("")).toEqual([]);
+    expect(licensesModel.licenseTextBlocks("")).toEqual([]);
+  });
+
+  test("从完整文本解析直接、分组和历史许可，按项目名排序并保留声明原文", () => {
+    const entries = licensesModel.parseLicenses(
+      [
+        "Third-Party Licenses",
+        "===== Zeta =====\r\nnpm: Zeta 2.0.0 (MIT OR Apache-2.0)\r\n\r\nZeta original",
+        "===== Additional Third-Party Notices =====\nThird-Party Notices",
+        "===== toolbox 1.0.0, 2.0.0 =====\nComponents: beta 2.0.0, alpha 1.0.0\nSource: example\n\n--- LICENSE-MIT ---\n\nCopyright Alpha and Beta",
+        "===== Previously Collected Third-Party Notices =====",
+        "===== alpha 0.9.0 =====",
+        "===== alpha 0.9.0 — NOTICE =====\n\nOriginal notice \r\n  Indented text",
+        "===== alpha-0.9.0/README.md =====\n\nUpstream readme",
+        "===== scoped-tool =====\nnpm: @example/tool github:owner/tool#abc (MIT)",
+      ].join("\n\n"),
+    );
+    expect(entries.map((entry) => entry.name)).toEqual(["@example/tool", "alpha", "beta", "Zeta"]);
+    expect(entries[1].versions).toEqual(["0.9.0", "1.0.0"]);
+    expect(entries[1].licenses).toEqual(["MIT"]);
+    expect(entries[1].sections.join("\n")).toContain("Original notice \r\n  Indented text");
+    expect(entries[1].sections.join("\n")).toContain("Upstream readme");
+    expect(entries[2].sections.join("\n")).toContain("Copyright Alpha and Beta");
+    expect(entries[3].licenses).toEqual(["MIT OR Apache-2.0"]);
+  });
+
+  test("发布的完整文本包含可查的 npm、Cargo 和 Android 原生依赖许可", async () => {
+    const text = await readFile(
+      new URL("../assets/licenses/ALL_LICENSES.txt", import.meta.url),
+      "utf8",
+    );
+    const entries = licensesModel.parseLicenses(text);
+    expect(entries.length).toBeGreaterThan(600);
+    for (const [name, version] of [
+      ["@codemirror/view", "6.38.1"],
+      ["adler2", "2.0.1"],
+      ["androidx.activity:activity", "1.8.2"],
+    ]) {
+      const entry = entries.find((entry) => entry.name === name);
+      expect(entry?.versions).toContain(version);
+      expect(entry?.sections.join("\n")).toContain("LICENSE");
+    }
   });
 
   test("各平台构建不自动生成或核验许可", () => {
@@ -376,7 +462,7 @@ if (process.env.LONANOTE_LICENSE_UI_TEST === "1") {
     }
   });
 
-  test("开源许可文本切换、复制及错误展示", () => {
+  test("全部开源许可搜索、详情、复制及错误展示", () => {
     const result = spawnSync(process.execPath, ["test", import.meta.path], {
       encoding: "utf8",
       env: { ...process.env, LONANOTE_LICENSE_UI_TEST: "1" },

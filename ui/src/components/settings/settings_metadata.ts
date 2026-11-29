@@ -7,6 +7,7 @@ export type SettingsPageId =
   | "gm"
   | "global"
   | "language"
+  | "licenseDetails"
   | "licenses"
   | "window"
   | "workspace";
@@ -48,7 +49,13 @@ export const settingsPageMetadata: SettingsPageConfig[] = [
     desktopTab: false,
     id: "licenses",
     parentId: "about",
-    title: "开源许可",
+    title: "全部开源许可",
+  },
+  {
+    desktopTab: false,
+    id: "licenseDetails",
+    parentId: "licenses",
+    title: "许可详情",
   },
   {
     desktopTab: true,

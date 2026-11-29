@@ -5,7 +5,7 @@ import { DeveloperSettingsPage } from "./pages/developer_settings_page";
 import { GlobalSettingsPage } from "./pages/global_settings_page";
 import { GmSettingsPage } from "./pages/gm_settings_page";
 import { LanguageSettingsPage } from "./pages/language_settings_page";
-import { LicensesSettingsPage } from "./pages/licenses_settings_page";
+import { LicenseDetailsSettingsPage, LicensesSettingsPage } from "./pages/licenses_settings_page";
 import { WindowSettingsPage } from "./pages/window_settings_page";
 import { settingsPageMetadata } from "./settings_metadata";
 
@@ -17,6 +17,7 @@ export type {
 export { mobileSettingsSections } from "./settings_metadata";
 
 const components = {
+  licenseDetails: LicenseDetailsSettingsPage,
   licenses: LicensesSettingsPage,
   global: GlobalSettingsPage,
   workspace: CurrentWorkspaceSettingsPage,

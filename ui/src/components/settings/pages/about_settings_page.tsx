@@ -100,7 +100,7 @@ export function AboutSettingsPage({
         <NativeListSection {...presentation.section} title="相关链接">
           <NativeListItem
             {...presentation.item}
-            title="开源许可"
+            title="全部开源许可"
             chevron
             onPress={() => {
               if (presentation.desktop) setLicensesOpen(true);
@@ -127,7 +127,7 @@ export function AboutSettingsPage({
           name="desktop-licenses"
           open={licensesOpen}
           onOpenChange={setLicensesOpen}
-          title="开源许可"
+          title="全部开源许可"
           dialogSize={{ height: 560, width: 720 }}
         >
           <LicensesSettingsPage />

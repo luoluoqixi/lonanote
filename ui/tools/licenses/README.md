@@ -6,14 +6,13 @@
 bun run licenses:generate
 ```
 
-工具使用 Bun 执行 generate.js 和 download.js，不执行 Git 或安装依赖。许可仅通过上述命令手动更新，打包直接使用现有的两份 TXT，不自动重新生成或下载许可。
+工具使用 Bun 执行 generate.js 和 download.js，不执行 Git 或安装依赖。许可仅通过上述命令手动更新，打包直接使用现有的 ALL_LICENSES.txt。
 
-## 两份发布文本
+## 发布文本
 
-- ui/assets/licenses/LICENSES.txt：自动生成的直接运行时依赖和显式登记资源许可。
-- ui/assets/licenses/ALL_LICENSES.txt：上述内容，加上补充区内的历史、间接依赖和原生平台声明。
+ui/assets/licenses/ALL_LICENSES.txt 包含直接运行时依赖、显式登记资源，以及补充区内的历史、间接依赖和原生平台声明。
 
-重新生成会更新两份文本的直接依赖部分，并原样保留 ALL_LICENSES.txt 中以下分隔行之后的内容：
+重新生成会更新直接依赖部分，并原样保留以下分隔行之后的内容。
 
 ```text
 ===== Additional Third-Party Notices =====
@@ -37,7 +36,7 @@ bun run licenses:generate
 
 ## 展示与验证
 
-应用内直接展示这两份离线文本，支持复制，长文本分段虚拟化。Metro 将 TXT 作为静态资源；Web/Tauri 读取资源 URL，Android/iOS 读取本地 asset。
+应用从离线 TXT 解析按名称排序的许可列表，支持搜索、查看单项原文与复制。详情中的长文本分段虚拟化。Metro 将 TXT 作为静态资源，Web/Tauri 读取资源 URL，Android/iOS 读取本地 asset。
 
 许可测试集中在一个文件：
 

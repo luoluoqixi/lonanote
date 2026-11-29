@@ -179,15 +179,10 @@ export async function generateLicenses(dependencies, output = outputRoot) {
   const direct = renderDirectLicenses(unique);
   await mkdir(output, { recursive: true });
   // 先完整写入临时文件，再替换，避免中断时截断唯一的补充声明。
-  for (const [name, text] of [
-    ["LICENSES.txt", direct],
-    ["ALL_LICENSES.txt", direct + additionalMarker + additional],
-  ]) {
-    const file = path.join(output, name);
-    await writeFile(`${file}.tmp`, text);
-    await rename(`${file}.tmp`, file);
-  }
-  return ["LICENSES.txt", "ALL_LICENSES.txt"];
+  const temporary = allFile + ".tmp";
+  await writeFile(temporary, direct + additionalMarker + additional);
+  await rename(temporary, allFile);
+  return ["ALL_LICENSES.txt"];
 }
 
 export async function generate() {
@@ -244,6 +239,6 @@ export async function generate() {
       `以下直接依赖本地及 HTTP 均未取得许可正文，请核对上游准确版本材料：\n${missing.join("\n")}`,
     );
   await generateLicenses(dependencies);
-  console.log("已重新生成 LICENSES.txt 与 ALL_LICENSES.txt");
+  console.log("已重新生成 ALL_LICENSES.txt");
 }
 if (import.meta.main) await generate();
