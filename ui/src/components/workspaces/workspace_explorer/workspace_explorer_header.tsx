@@ -6,12 +6,14 @@ import {
   CircleCheck,
   FilePlus2,
   FolderPlus,
+  Search,
   Settings,
 } from "lucide-react-native";
 import { type ComponentProps, useMemo } from "react";
 import { type DropdownItemData, useUiTheme } from "rn-ui-kit";
 
 import { getSelectionHeaderRightMenuProps } from "@/components/common/header_actions";
+import { requestSearchFocus } from "@/stores/search/search_store";
 
 type WorkspaceExplorerHeaderProps = {
   areAllEntriesSelected: boolean;
@@ -51,6 +53,12 @@ export function WorkspaceExplorerHeader({
   const accentColor = theme.accent as ComponentProps<typeof CircleCheck>["color"];
   const menuItems = useMemo<DropdownItemData[]>(
     () => [
+      {
+        icon: <Search color={accentColor} size={14} />,
+        label: "搜索笔记",
+        value: "search-notes",
+        onPress: requestSearchFocus,
+      },
       {
         disabled: !canSelectEntries,
         icon: <CircleCheck color={accentColor} size={14} />,

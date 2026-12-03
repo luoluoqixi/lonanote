@@ -17,6 +17,7 @@ import { useWorkspaceCatalogRevision } from "@/hooks/workspace/use_workspace_cat
 import { useWorkspaceEntryCreation } from "@/hooks/workspace/use_workspace_entry_creation";
 import { useWorkspaceLocation } from "@/hooks/workspace/use_workspace_location";
 import { useWorkspaceOpenActions } from "@/hooks/workspace/use_workspace_open_actions";
+import { requestSearchFocus } from "@/stores/search/search_store";
 
 import {
   type AppMenuActionId,
@@ -144,6 +145,13 @@ export function useAppMenu() {
       id: "edit",
       title: "编辑",
       items: [
+        item(
+          "在工作区中搜索",
+          "openWorkspaceSearch",
+          Boolean(currentWorkspaceId),
+          `${mod}+Shift+F`,
+        ),
+        sep,
         item("撤销", "undo", edits.enabled.undo, `${mod}+Z`),
         item("重做", "redo", edits.enabled.redo, mod === "Cmd" ? "Cmd+Shift+Z" : "Ctrl+Y"),
         sep,
@@ -259,6 +267,9 @@ export function useAppMenu() {
         case "openWorkspace":
           if (typeof window !== "undefined")
             window.dispatchEvent(new Event("lonanote:open-workspace-picker"));
+          break;
+        case "openWorkspaceSearch":
+          requestSearchFocus();
           break;
         case "save":
           await saves.saveActive();

@@ -133,7 +133,7 @@ impl StorageCapabilities {
             can_create_directory: true,
             can_delete: true,
             can_rename: true,
-            can_atomic_replace: !cfg!(windows),
+            can_atomic_replace: true,
             can_watch: false,
             has_native_path: true,
         }

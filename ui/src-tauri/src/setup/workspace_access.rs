@@ -3,6 +3,9 @@ use lonanote_core::workspace::WorkspaceId;
 
 /// 只读 Catalog 查询不能触发刷新，否则路径查询会与前端刷新形成循环。
 pub fn should_notify_catalog_changed(key: &str) -> bool {
+    if key.starts_with("workspace.search.") {
+        return false;
+    }
     !matches!(
         key,
         "workspace.list"
@@ -42,7 +45,9 @@ pub fn check_workspace_access(
     if owner.as_deref().is_some_and(|owner| owner != label) {
         return Err("该工作区已在另一个窗口打开".to_string());
     }
-    if (key.starts_with("workspace.file.") || key.starts_with("workspace.index."))
+    if (key.starts_with("workspace.file.")
+        || key.starts_with("workspace.index.")
+        || key.starts_with("workspace.search."))
         && owner.as_deref() != Some(label)
     {
         return Err("当前窗口未打开该工作区".to_string());
@@ -107,6 +112,9 @@ mod tests {
         sessions.register_window("a");
         assert!(check_workspace_access(&sessions, "a", "workspace.get", id).is_ok());
         assert!(check_workspace_access(&sessions, "a", "workspace.file.write_text", id).is_err());
+        assert!(check_workspace_access(&sessions, "a", "workspace.search.start", id).is_err());
+        assert!(!should_notify_catalog_changed("workspace.search.start"));
+        assert!(!should_notify_catalog_changed("workspace.search.next"));
     }
 
     #[test]

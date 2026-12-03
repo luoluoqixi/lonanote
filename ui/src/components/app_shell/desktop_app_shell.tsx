@@ -18,11 +18,13 @@ import { useAppMenuContext } from "@/components/app_menu/app_menu_host";
 import { AdaptiveModal } from "@/components/common/adaptive_modal";
 import { DesktopEditorArea } from "@/components/editor/desktop/desktop_editor_area";
 import { DesktopEditorStatusBar } from "@/components/editor/desktop/desktop_editor_status_bar";
+import { WorkspaceSearchPanel } from "@/components/search/workspace_search_panel";
 import { TitleBar } from "@/components/window/titlebar";
 import { RecentWorkspaces } from "@/components/workspaces/recent_workspaces";
 import { WorkspaceExplorerForWorkspace } from "@/components/workspaces/workspace_explorer";
 import { WorkspaceSelectContent } from "@/components/workspaces/workspace_select";
 import { useEditorSelector } from "@/hooks/editor/use_editor_selector";
+import { useSearchFocus } from "@/hooks/search/use_search_focus";
 import { useDesktopLayoutResetRevision } from "@/hooks/settings/use_desktop_layout_reset";
 import { useSeparatorColor } from "@/hooks/ui/use_separator_color";
 import { useWorkbenchDragGuard } from "@/hooks/ui/use_workbench_drag_guard";
@@ -35,6 +37,8 @@ const LAYOUT_STORAGE_KEY = DESKTOP_LAYOUT_STORAGE_KEY;
 const DEFAULT_LAYOUT_STATE = DEFAULT_DESKTOP_LAYOUT;
 
 export function DesktopAppShell() {
+  const searchWorkspaceId = useCurrentWorkspaceId();
+  const { focusRevision: searchFocusRevision, requestFocus } = useSearchFocus();
   const { openSettings } = useAppMenuContext();
   const contentLayoutRef = useRef<SplitLayoutHandle | null>(null);
   const outerLayoutRef = useRef<SplitLayoutHandle | null>(null);
@@ -42,6 +46,11 @@ export function DesktopAppShell() {
   const lastResetRevision = useRef(resetRevision);
   const [showSidebar, setShowSidebar] = useState(DEFAULT_LAYOUT_STATE.visible[1] ?? true);
   const [panel, setPanel] = useState<"explorer" | "search">("explorer");
+  useEffect(() => {
+    if (!searchFocusRevision) return;
+    setPanel("search");
+    contentLayoutRef.current?.setVisible(1, true);
+  }, [searchFocusRevision]);
   useEffect(() => {
     if (lastResetRevision.current === resetRevision) return;
     lastResetRevision.current = resetRevision;
@@ -96,7 +105,7 @@ export function DesktopAppShell() {
               <SplitLayout.Pane maxSize={48} minSize={48} visible>
                 <ActivityBar
                   onExplorer={() => togglePanel("explorer")}
-                  onSearch={() => togglePanel("search")}
+                  onSearch={requestFocus}
                   onWorkspace={() => setSelectOpen(true)}
                   activePanel={showSidebar ? panel : null}
                   settingsDialog={
@@ -128,14 +137,10 @@ export function DesktopAppShell() {
                     <SidePanel onSelectWorkspace={() => setSelectOpen(true)} />
                   </DesktopSidePanel>
                   <DesktopSidePanel active={showSidebar && panel === "search"}>
-                    <View style={styles.sidePanelHeader}>
-                      <Text style={{ fontSize: 13 }} className="font-semibold">
-                        搜索
-                      </Text>
-                      <Text style={{ fontSize: 12 }} className="text-muted">
-                        搜索工作区中的笔记
-                      </Text>
-                    </View>
+                    <WorkspaceSearchPanel
+                      workspaceId={searchWorkspaceId}
+                      active={showSidebar && panel === "search"}
+                    />
                   </DesktopSidePanel>
                 </View>
               </SplitLayout.Pane>

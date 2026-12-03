@@ -3,7 +3,7 @@ use std::{collections::HashMap, sync::Arc};
 use tokio::sync::RwLock;
 
 mod index;
-mod index_ignore;
+pub(crate) mod index_ignore;
 mod index_sort;
 mod instance;
 

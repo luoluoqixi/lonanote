@@ -3,9 +3,26 @@ import { expect, test } from "bun:test";
 import {
   DocumentHistory,
   applyTextChange,
+  documentHistoryService,
   mapTextPosition,
   textChange,
 } from "../src/components/editor/controllers/document_history";
+import { editorStore } from "../src/stores/editor";
+
+test("工作区替换校验草稿版本，形成可独立撤销的历史步骤", () => {
+  const { documentId, editorId } = editorStore.getState().openEditor({ kind: "untitled" });
+  editorStore.getState().setDocumentDraft(documentId, "before");
+  editorStore.getState().setDocumentEditOwner(documentId, editorId);
+  const revision = editorStore.getState().documentsById[documentId].draftRevision;
+  documentHistoryService.grant(documentId, editorId, "replacement-test");
+  expect(() =>
+    documentHistoryService.applyWorkspaceReplacement(documentId, revision - 1, "before", "wrong"),
+  ).toThrow();
+  documentHistoryService.applyWorkspaceReplacement(documentId, revision, "before", "after");
+  expect(editorStore.getState().documentsById[documentId].draft).toBe("after");
+  documentHistoryService.history(documentId, "undo", editorId);
+  expect(editorStore.getState().documentsById[documentId].draft).toBe("before");
+});
 
 test("跨视图共享撤销并拒绝旧令牌和修订", () => {
   const h = new DocumentHistory("a", 1);

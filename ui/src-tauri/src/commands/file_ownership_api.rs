@@ -12,6 +12,31 @@ use tauri::{Emitter, Manager, WebviewWindow};
 pub(super) static FILES: LazyLock<Mutex<FileOwnership>> =
     LazyLock::new(|| Mutex::new(FileOwnership::default()));
 
+/// 调用者持有 WORKSPACE_GATE 写锁，检查与写入之间禁止新文档 claim。
+pub async fn assert_search_replace_access(
+    id: WorkspaceId,
+    data: &serde_json::Value,
+) -> Result<(), String> {
+    let path: WorkspaceRelativePath =
+        serde_json::from_value(data.get("path").cloned().ok_or("缺少 path")?)
+            .map_err(|e| e.to_string())?;
+    let native = workspace_manager()
+        .native_path(&id, &path)
+        .await
+        .map_err(|e| e.to_string())?;
+    if let Some(native) = native {
+        let roots = [PathBuf::from(native)];
+        super::document_save_api::assert_no_pending_targets(&roots)
+            .map_err(|e| format!("SEARCH_REPLACE_CONFLICT:{e}"))?;
+        FILES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .assert_overwrite_access(&roots)
+            .map_err(|e| format!("SEARCH_REPLACE_CONFLICT:{e}"))?;
+    }
+    Ok(())
+}
+
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[serde(
     tag = "kind",

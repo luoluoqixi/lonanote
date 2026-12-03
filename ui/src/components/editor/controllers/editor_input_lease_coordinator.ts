@@ -111,6 +111,32 @@ async function transferInputLease(
 }
 
 export const editorInputLeaseCoordinator = {
+  synchronizeSearchSurface: async (editorId: string): Promise<void> => {
+    const state = editorStore.getState();
+    const documentId = state.editorsById[editorId]?.documentId;
+    const before = state.documentsById[documentId];
+    const provider = providersByEditorId.get(editorId);
+    if (!before || !provider) throw new Error("编辑器尚未就绪，请重试");
+    const capture = await provider.captureDocument();
+    const document = editorStore.getState().documentsById[documentId];
+    if (
+      !document ||
+      document.identityRevision !== before.identityRevision ||
+      capture.composing ||
+      capture.revision > document.draftRevision
+    )
+      throw new Error("编辑器内容正在变更，请重试");
+    if (capture.revision === document.draftRevision) {
+      if (capture.text !== document.draft) throw new Error("草稿尚未同步，请重试");
+    } else await provider.applyDocumentRevision(document.draftRevision, document.draft);
+    const current = editorStore.getState().documentsById[documentId];
+    if (
+      !current ||
+      current.identityRevision !== document.identityRevision ||
+      current.draftRevision !== document.draftRevision
+    )
+      throw new Error("笔记内容已变化，请重试");
+  },
   suspendDocuments: async (documentIds: string[]): Promise<() => Promise<void>> => {
     for (const id of documentIds) suspended.set(id, (suspended.get(id) ?? 0) + 1);
     let resumed = false;

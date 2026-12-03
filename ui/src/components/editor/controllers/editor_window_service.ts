@@ -343,6 +343,17 @@ async function initialize() {
         .catch((error) => console.error("[editor-window] 消息处理失败", error)),
   );
   for (const [method, handler] of ownerHandlers) rpc.handle(method, handler);
+  rpc.handle("open-workspace-search", async (_args, from) => {
+    if (bootstrap?.role !== "workbench" || ![...remoteViews.values()].includes(from))
+      throw new Error("无权打开此工作台搜索");
+    const { requestSearchFocus } = await import("@/stores/search/search_store");
+    requestSearchFocus();
+    const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+    const win = getCurrentWebviewWindow();
+    await win.unminimize();
+    await win.setFocus();
+    return null;
+  });
   rpc.handle("projection", async (args, from) => {
     if (bootstrap?.role !== "editor" || from !== bootstrap.ownerWindowLabel)
       throw new Error("无权更新文档投影");

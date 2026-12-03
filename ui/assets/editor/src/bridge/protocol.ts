@@ -1,3 +1,4 @@
+import type { SearchNavigationTarget } from "../core/search_navigation";
 import { type ResolvedFont, isResolvedFont } from "./font_types";
 
 export const EDITOR_BRIDGE_PROTOCOL_VERSION = 1;
@@ -142,6 +143,7 @@ export type EditorRuntimeUpdatePayload = EditorInitializePayload["runtime"];
 export type EditorPreferencesUpdatePayload = EditorPreferences;
 
 export type EditorCommand =
+  | { type: "navigation.revealSearchMatch"; target: SearchNavigationTarget }
   | { type: "selection.capture" }
   | { type: "selection.selectAll" }
   | { type: "selection.replace"; text: string }
@@ -522,6 +524,39 @@ export function isEditorStateSnapshot(value: unknown): value is EditorStateSnaps
 }
 
 export function isEditorCommand(value: unknown): value is EditorCommand {
+  if (
+    value &&
+    typeof value === "object" &&
+    (value as { type?: string }).type === "navigation.revealSearchMatch"
+  ) {
+    const target = (value as { target?: SearchNavigationTarget }).target;
+    return (
+      !!target &&
+      Number.isSafeInteger(target.from) &&
+      Number.isSafeInteger(target.to) &&
+      target.from >= 0 &&
+      target.to >= target.from &&
+      typeof target.matchedText === "string" &&
+      target.matchedText.length === target.to - target.from &&
+      target.matchedText.length <= 32768 &&
+      typeof target.preview === "string" &&
+      typeof target.previewStartsLine === "boolean" &&
+      typeof target.previewEndsLine === "boolean" &&
+      (target.preview.length > 0 || (target.from === 0 && target.to === 0)) &&
+      target.preview.length <= 480 &&
+      Array.isArray(target.ranges) &&
+      target.ranges.length === 1 &&
+      target.ranges.every(
+        (range) =>
+          !!range &&
+          Number.isSafeInteger(range.from) &&
+          Number.isSafeInteger(range.to) &&
+          range.from >= 0 &&
+          range.to >= range.from &&
+          range.to <= target.preview.length,
+      )
+    );
+  }
   if (!isRecord(value) || typeof value.type !== "string") return false;
   if (value.type === "editor.focus")
     return value.preserveSelection === undefined || typeof value.preserveSelection === "boolean";

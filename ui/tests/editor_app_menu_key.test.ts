@@ -36,6 +36,8 @@ test("iframe 转发 Alt 按下和释放及助记键，拦截菜单键而保留�
     "0",
     "F11",
   ]);
+  expect(key("keydown", "F", { ctrlKey: true, shiftKey: true })).toBe(true);
+  expect((sent.at(-1) as { key: string }).key).toBe("F");
   cleanup();
 });
 

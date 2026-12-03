@@ -18,6 +18,9 @@ pub static MAIN_WINDOW_NAME: &str = "main";
 pub static APP_TITLE: LazyLock<String> = LazyLock::new(|| format!("{} {}", APP_NAME, APP_VERSION));
 
 pub fn run() {
+    // Tauri 已用独立的 8 MiB 栈线程初始化 Context，仅豁免宏内部的未优化栈帧估算。
+    // unknown_lints 用于兼容尚未提供此名称的旧版 Clippy。
+    #[allow(unknown_lints, clippy::large_unopt_stack_frames)]
     let ctx = tauri::generate_context!();
     let builder = tauri::Builder::default();
     // 必须最先注册：第二个进程在插件 setup 中转发请求并退出，不能初始化 Core。

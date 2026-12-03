@@ -169,6 +169,21 @@ function historyFor(documentId: string): DocumentHistory | null {
   return h;
 }
 export const documentHistoryService = {
+  /** 由保存 mutation 屏障调用，每份笔记形成独立撤销步骤。 */
+  applyWorkspaceReplacement(documentId: string, revision: number, expected: string, next: string) {
+    const document = editorStore.getState().documentsById[documentId];
+    const history = historyFor(documentId);
+    if (
+      !document ||
+      !history ||
+      document.draftRevision !== revision ||
+      document.draft !== expected ||
+      document.conflict
+    )
+      throw new Error("替换版本已过期");
+    history.capture(next);
+    if (next !== expected) editorStore.getState().setDocumentDraft(documentId, next);
+  },
   grant(documentId: string, editorId: string, token: string) {
     const h = historyFor(documentId);
     h?.grant(editorId, token);

@@ -43,3 +43,6 @@ mod workspace_storage_transaction;
 
 #[path = "../../../ui/src-tauri/src/setup/workspace_window_launch.rs"]
 mod workspace_window_launch;
+
+#[path = "workspace/search.rs"]
+mod search;

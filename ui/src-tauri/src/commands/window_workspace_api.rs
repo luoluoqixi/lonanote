@@ -22,6 +22,32 @@ pub async fn invoke_workspace(
     data: &Value,
 ) -> Result<CommandResponse, String> {
     let label = window.label();
+    // Core 管理会话与租约，批次不长期占用工作区生命周期锁。
+    if key.starts_with("workspace.search.") {
+        let id = workspace_id(data).ok_or("缺少有效的 workspaceId")?;
+        if key == "workspace.search.replace.apply" {
+            let _guard = WORKSPACE_GATE.write().await;
+            check_workspace_access(&WINDOW_SESSIONS, label, key, id)?;
+            super::file_ownership_api::assert_search_replace_access(id, data).await?;
+            return lonanote_core::invoke_command_async(key, args)
+                .await
+                .map_err(|error| error.to_string());
+        }
+        if matches!(
+            key,
+            "workspace.search.start" | "workspace.search.replace.start"
+        ) {
+            let _guard = WORKSPACE_GATE.read().await;
+            check_workspace_access(&WINDOW_SESSIONS, label, key, id)?;
+            return lonanote_core::invoke_command_async(key, args)
+                .await
+                .map_err(|error| error.to_string());
+        }
+        check_workspace_access(&WINDOW_SESSIONS, label, key, id)?;
+        return lonanote_core::invoke_command_async(key, args)
+            .await
+            .map_err(|error| error.to_string());
+    }
     let file_operation = key.starts_with("workspace.file.")
         || key.starts_with("workspace.index.")
         || matches!(key, "workspace.history.list" | "workspace.history.read");

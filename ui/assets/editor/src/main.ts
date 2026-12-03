@@ -40,6 +40,7 @@ import { applyEditorFocusCommand } from "./core/focus_command";
 import { loadFont } from "./core/font_loading";
 import { createFontPresentation, fontFamilyStack } from "./core/font_presentation";
 import { applyEditorInputLease } from "./core/input_lease";
+import { resolveSearchMatchRange } from "./core/search_navigation";
 import {
   captureEditorViewState,
   restoreEditorScroll,
@@ -47,11 +48,11 @@ import {
 } from "./core/view_snapshot";
 import { createDesktopScrollbar } from "./desktop_scrollbar";
 import { LonaEditor } from "./index";
+import { getEditorLinkOpenMode, shouldActivateEditorLink } from "./resources/link_activation";
 import {
   parseEditorResourceReference,
   resolveEditorResourceReference,
 } from "./resources/resource_reference";
-import { getEditorLinkOpenMode, shouldActivateEditorLink } from "./resources/link_activation";
 import { createEditorResourceRetryUrl, resolveEditorResourceUrl } from "./resources/resource_url";
 import "./styles.css";
 
@@ -662,7 +663,10 @@ function applyPresentation(currentSession: SurfaceSession): void {
     lineWrapping: currentSession.preferences.lineWrapping,
     sourceMode: currentSession.preferences.sourceMode,
     slashMenu: currentSession.preferences.slashMenu === true,
-    linkOpenMode: getEditorLinkOpenMode(currentSession.runtime.platform, currentSession.preferences),
+    linkOpenMode: getEditorLinkOpenMode(
+      currentSession.runtime.platform,
+      currentSession.preferences,
+    ),
     theme: currentSession.runtime.colorScheme,
     themeColors: currentSession.runtime.colors,
   });
@@ -873,7 +877,10 @@ function initializeEditor(request: EditorBridgeRequest, payload: EditorInitializ
           onTaskItemChecked: (checked: boolean) => emitEvent("task.toggled", { checked }),
         },
         [PurrMDFeatures.Link]: {
-          clickToOpenInPreview: getEditorLinkOpenMode(payload.runtime.platform, payload.preferences),
+          clickToOpenInPreview: getEditorLinkOpenMode(
+            payload.runtime.platform,
+            payload.preferences,
+          ),
           clickToOpenInSource: getEditorLinkOpenMode(payload.runtime.platform, payload.preferences),
           onLinkClickPreview: (rawReference: string, event: MouseEvent) =>
             emitResourceActivation(currentSession, rawReference, event),
@@ -1090,6 +1097,19 @@ function executeCommand(request: EditorBridgeRequest): void {
     return;
   }
   const command: EditorCommand = request.payload;
+  if (command.type === "navigation.revealSearchMatch") {
+    const view = session.editor.editor;
+    const range = resolveSearchMatchRange(view.state.doc.toString(), command.target);
+    if (range) {
+      view.dispatch({
+        selection: { anchor: range.from, head: range.to },
+        effects: EditorView.scrollIntoView(range.from, { y: "center" }),
+      });
+      view.focus();
+    }
+    respond(request, { applied: !!range, stateRevision: session.stateRevision });
+    return;
+  }
   if (command.type === "editor.menuCaret") {
     session.editor.setMenuCaretVisible(command.visible);
     respond(request, { applied: true, stateRevision: session.stateRevision });

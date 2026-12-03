@@ -54,6 +54,7 @@ export const editorCommandCoordinator = {
     const document = view ? state.documentsById[view.documentId] : null;
     const isNavigationCommand = [
       "navigation.scrollToAnchor",
+      "navigation.revealSearchMatch",
       "selection.selectAll",
       "selection.capture",
       "editor.focus",

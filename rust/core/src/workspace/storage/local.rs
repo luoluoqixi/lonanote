@@ -257,13 +257,7 @@ impl LocalPathStorage {
                 .map_err(|error| map_path_io(path, "sync_temporary", error))?;
             drop(file);
 
-            #[cfg(windows)]
-            if native.exists() {
-                tokio::fs::remove_file(native)
-                    .await
-                    .map_err(|error| map_path_io(path, "remove_before_replace", error))?;
-            }
-
+            // rename 在 Windows 上也支持替换已有文件；失败时保留原文件，禁止先删除。
             tokio::fs::rename(&temporary, native)
                 .await
                 .map_err(|error| map_path_io(path, "atomic_replace", error))?;

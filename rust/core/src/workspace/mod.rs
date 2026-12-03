@@ -6,6 +6,8 @@ mod manager;
 pub(crate) mod persistence;
 mod resource;
 mod runtime;
+mod search;
+pub use search::*;
 mod transfers;
 pub use transfers::*;
 

@@ -1,4 +1,5 @@
-import { Stack } from "expo-router";
+import { type Href, Stack, useRouter } from "expo-router";
+import { useEffect } from "react";
 import {
   getNativeStackScrollEdgeHeaderOptions,
   nativeStackStatusBarOptions,
@@ -12,8 +13,11 @@ import { TitleBar } from "@/components/window/titlebar";
 import { WorkspaceExplorerToolbarHost } from "@/components/workspaces/workspace_explorer/workspace_explorer_toolbar_host";
 import { getAppHomeTitle } from "@/config";
 import { useAppBackgroundColors, useResolvedeColorScheme } from "@/hooks/settings";
+import { subscribeSearchFocus } from "@/stores/search/search_store";
 
 export function MobileAppStack() {
+  const router = useRouter();
+  useEffect(() => subscribeSearchFocus(() => router.navigate("/search" as Href)), [router]);
   const desktop = isDesktop();
   const colorScheme = useResolvedeColorScheme();
   const appBackgroundColors = useAppBackgroundColors();

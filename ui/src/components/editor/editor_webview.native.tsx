@@ -27,6 +27,7 @@ import { useGlobalSettings } from "@/hooks/settings";
 import { useFontSettings } from "@/hooks/settings/use_font_settings";
 import { type DocumentModel, type EditorViewSession, editorStore } from "@/stores/editor";
 
+import { consumeSearchNavigation } from "./controllers/search_navigation";
 import { getEditorDevUrl } from "./editor_dev_url";
 import { EDITOR_HTML, initEditorHtml } from "./editor_html.native";
 import { getMobileEditorToolbarContainerHeight } from "./editor_layout";
@@ -281,6 +282,11 @@ export function EditorWebView({
             documentHistoryService.status(document.documentId),
           );
           editorStore.getState().setEditorBridgeState(editor.editorId, "ready");
+          void consumeSearchNavigation(
+            editor.editorId,
+            (command) => bridgeClientRef.current!.executeCommand(command),
+            () => editorInputLeaseCoordinator.synchronizeSearchSurface(editor.editorId),
+          );
           if (editorStore.getState().activeEditorId === editor.editorId)
             void editorInputLeaseCoordinator
               .requestLease(editor.editorId)

@@ -30,6 +30,7 @@ import {
   retainEditorMenuCaret,
 } from "./controllers/editor_menu_lifecycle";
 import { editorWindowService } from "./controllers/editor_window_service";
+import { consumeSearchNavigation } from "./controllers/search_navigation";
 import { createEditorMenuItems } from "./desktop/editor_menu_items";
 import { EditorMenuPopup } from "./desktop/editor_menu_popup";
 import type { EditorMenuRequest } from "./desktop/editor_menu_popup_types";
@@ -231,6 +232,11 @@ export function EditorWebView({ active = true, document, editor }: EditorWebView
               : documentHistoryService.status(document.documentId),
           );
           editorStore.getState().setEditorBridgeState(editor.editorId, "ready");
+          void consumeSearchNavigation(
+            editor.editorId,
+            (command) => bridgeClientRef.current!.executeCommand(command),
+            () => editorInputLeaseCoordinator.synchronizeSearchSurface(editor.editorId),
+          );
           if (editorWindowService.isRemote())
             void editorWindowService
               .markRemoteProviderReady(editor.editorId)

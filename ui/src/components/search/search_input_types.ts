@@ -1,0 +1,21 @@
+export type SearchInputProps = {
+  active: boolean;
+  disabled: boolean;
+  value: string;
+  focusRevision: number;
+  resetRevision?: number;
+  focusOnActivate?: boolean;
+  placeholder?: string;
+  label?: string;
+  onPendingChange?: (pending: boolean) => void;
+  navigationEnabled?: boolean;
+  embedded?: boolean;
+  onFocusChange?: (focused: boolean) => void;
+  foreground: string;
+  fontFamily?: string;
+  border: string;
+  onChange: (value: string) => void;
+  onComposing: (value: boolean) => void;
+  onNavigate: (key: string) => void;
+  onSubmit: () => void;
+};

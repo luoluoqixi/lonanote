@@ -264,6 +264,7 @@ fn build_menu(app: &AppHandle, content: MenuContent<'_>) -> tauri::Result<Menu<t
         }
         MenuContent::AuxiliaryEditor => {
             let edit = Submenu::new(app, "编辑", true)?;
+            edit.append(&action_item(app, "在工作区中搜索", "openWorkspaceSearch", true, Some("Cmd+Shift+F"))?)?;
             edit.append(&PredefinedMenuItem::cut(app, Some("剪切"))?)?;
             edit.append(&PredefinedMenuItem::copy(app, Some("复制"))?)?;
             edit.append(&PredefinedMenuItem::paste(app, Some("粘贴"))?)?;

@@ -51,8 +51,11 @@ pub const INITIAL_WORKSPACE_DISPLAY_NAME_EN: &str = "My Notes";
 mod managed_scan;
 mod relocation;
 mod transfers;
+mod search;
 
 pub struct WorkspaceManager {
+    search_sessions: super::search::SearchSessions,
+    replace_sessions: super::search::ReplaceSessions,
     catalog: WorkspaceCatalog,
     session: WorkspaceSessionStore,
     runtime: WorkspaceRuntime,
@@ -99,6 +102,8 @@ impl WorkspaceManager {
         storage_resolver: Arc<dyn WorkspaceStorageResolver>,
     ) -> Self {
         Self {
+            search_sessions: super::search::SearchSessions::default(),
+            replace_sessions: super::search::ReplaceSessions::default(),
             catalog,
             session,
             runtime: WorkspaceRuntime::new(),
@@ -243,6 +248,8 @@ impl WorkspaceManager {
             })
         });
         if let Some(workspace_id) = initial_workspace_id {
+            self.search_sessions.cancel_workspace(&workspace_id).await;
+            self.replace_sessions.cancel_workspace(&workspace_id).await;
             self.runtime.remove(&workspace_id).await;
             self.resource_gateway.revoke_workspace(&workspace_id).await;
             self.session.remove(&workspace_id).await?;
@@ -558,6 +565,8 @@ impl WorkspaceManager {
 
     pub async fn close_workspace(&self, id: &WorkspaceId) -> Result<(), WorkspaceError> {
         let _lifecycle = self.lifecycle_lock.write().await;
+        self.search_sessions.cancel_workspace(id).await;
+        self.replace_sessions.cancel_workspace(id).await;
         if let Some(workspace) = self.runtime.get(id).await {
             workspace.flush_state().await?;
             self.cache_modification(id).await;

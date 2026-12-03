@@ -4,6 +4,7 @@ import { Text } from "rn-ui-kit";
 
 import { clipboard } from "@/api/commands/system/clipboard";
 import { editorWindows } from "@/api/commands/win/editor_windows";
+import { useAppViewShortcuts } from "@/components/app_menu/use_app_view_shortcuts";
 import { editorWindowService } from "@/components/editor/controllers/editor_window_service";
 import { DesktopEditorArea } from "@/components/editor/desktop/desktop_editor_area";
 import { EditorTitleBar } from "@/components/window/editor_titlebar";
@@ -13,6 +14,29 @@ import { useEditorSession } from "@/hooks/editor/use_editor_session";
 import { useEditorWindows } from "@/hooks/editor/use_editor_windows";
 
 export function AuxiliaryEditorShell() {
+  const openSearch = async () => {
+    await editorWindowService.requestOwner("open-workspace-search", null);
+  };
+  useAppViewShortcuts(async (action) => {
+    if (action === "openWorkspaceSearch") await openSearch();
+  });
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void import("@tauri-apps/api/event")
+      .then(async ({ listen }) => {
+        const stop = await listen<string>("lonanote://menu-action", ({ payload }) => {
+          if (payload === "openWorkspaceSearch") void openSearch().catch(console.warn);
+        });
+        if (disposed) stop();
+        else unlisten = stop;
+      })
+      .catch(console.warn);
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
   useDesktopWindowLifecycle();
   const title = useWindowTitle();
   const state = useEditorWindows();

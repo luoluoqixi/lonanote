@@ -478,6 +478,86 @@ impl WorkspaceInstance {
         Ok(())
     }
 
+    pub(crate) async fn replace_search_checked(
+        &self,
+        path: &WorkspaceRelativePath,
+        expected: &str,
+        next: &str,
+        operation_id: &str,
+    ) -> anyhow::Result<()> {
+        ensure_user_mutation_path(path)?;
+        let _mutation = self.mutation_lock.lock().await;
+        if !self.session.capabilities().await?.can_atomic_replace {
+            anyhow::bail!("当前存储不支持安全替换");
+        }
+        let current = self.session.read(path).await?;
+        if current != expected.as_bytes() {
+            return Err(crate::workspace::ReplaceConflict(
+                "笔记已在外部修改，请重新准备替换".into(),
+            )
+            .into());
+        }
+        // 备份不受用户历史设置与快照间隔影响；写入或读回失败则停止修改原文件。
+        let name = format!("{:x}", Sha256::digest(path.as_str().as_bytes()));
+        let backup = WorkspaceRelativePath::parse(format!(
+            ".lonanote/search-replace/{operation_id}/{name}.md"
+        ))?;
+        self.session
+            .write(
+                &backup,
+                &current,
+                WriteOptions {
+                    overwrite: false,
+                    create_parent: true,
+                    atomic: true,
+                },
+            )
+            .await?;
+        if self.session.read(&backup).await? != current {
+            anyhow::bail!("替换备份校验失败");
+        }
+        let manifest = WorkspaceRelativePath::parse(format!(
+            ".lonanote/search-replace/{operation_id}/{name}.json"
+        ))?;
+        let manifest_bytes = serde_json::to_vec(
+            &serde_json::json!({"path": path.as_str(), "backup": backup.as_str(), "beforeHash": format!("{:x}", Sha256::digest(&current)), "afterHash": format!("{:x}", Sha256::digest(next.as_bytes()))}),
+        )?;
+        self.session
+            .write(
+                &manifest,
+                &manifest_bytes,
+                WriteOptions {
+                    overwrite: false,
+                    create_parent: false,
+                    atomic: true,
+                },
+            )
+            .await?;
+        if self.session.read(path).await? != current {
+            return Err(crate::workspace::ReplaceConflict(
+                "备份期间笔记已变化，请重新准备替换".into(),
+            )
+            .into());
+        }
+        self.capture_history_locked(path, next, true).await;
+        self.session
+            .write(
+                path,
+                next.as_bytes(),
+                WriteOptions {
+                    overwrite: true,
+                    create_parent: false,
+                    atomic: true,
+                },
+            )
+            .await?;
+        self.index
+            .invalidate_paths(std::slice::from_ref(path))
+            .await;
+        self.mark_modified_locked().await;
+        Ok(())
+    }
+
     pub async fn list_history(
         &self,
         path: &WorkspaceRelativePath,

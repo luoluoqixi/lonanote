@@ -1,6 +1,7 @@
 import type { EditorStoreState } from "@/stores/editor";
 
 export type AppMenuActionId =
+  | "openWorkspaceSearch"
   | "zoomIn"
   | "zoomOut"
   | "zoomReset"
