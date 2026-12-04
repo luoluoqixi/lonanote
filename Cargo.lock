@@ -2812,6 +2812,7 @@ dependencies = [
  "fs_extra",
  "futures",
  "ignore",
+ "libc",
  "log",
  "regex",
  "rfd",

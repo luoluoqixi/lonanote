@@ -43,7 +43,7 @@
     "@luoluoqixi/expo-ui-55": "github:luoluoqixi/expo-ui-55#2026_11_27",
     "@react-native-clipboard/clipboard": "1.16.3",
     "@react-native-picker/picker": "^2.11.4",
-    "@react-navigation/elements": "^2.9.38",
+    "@react-navigation/elements": "=2.9.38",
     "@react-navigation/native": "=7.3.16",
     "@react-navigation/native-stack": "=7.18.8",
     "@react-navigation/stack": "^7.10.6",
