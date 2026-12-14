@@ -1,8 +1,0 @@
-{
-  "plugins": [
-    {
-      "name": "utils",
-      "commands": ["test"]
-    }
-  ]
-}

@@ -1,0 +1,20 @@
+[package]
+name = "nsh-app-lonanote"
+version = "1.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+nsh-core = "0.9.0"
+nsh-base = "0.9.0"
+env_logger = "0.11"
+lonanote-core = { path = "../crates/core" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nsh-platform-linux = { version = "0.9.0", default-features = false, features = ["svg", "net"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+nsh-platform-macos = { version = "0.9.0", default-features = false, features = ["svg"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+nsh-platform-windows = { version = "0.9.0", default-features = false, features = ["svg", "net"] }

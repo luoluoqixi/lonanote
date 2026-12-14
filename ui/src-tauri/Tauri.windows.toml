@@ -1,4 +1,0 @@
-identifier = "com.luoluoqixi.lonanote"
-
-[bundle]
-targets = ["nsis"]
