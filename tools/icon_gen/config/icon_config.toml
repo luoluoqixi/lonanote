@@ -1,7 +1,7 @@
 
 [common]
-icon = "resources/icons/icon.png"
-mask_path = "resources/icons/mask.png"
+icon = "tools/assets/icons/icon.png"
+mask_path = "tools/assets/icons/mask.png"
 
 [common.transform]
 default_mask = true
@@ -35,7 +35,7 @@ default_mask = true
 [[icons]]
 name = "android"
 type = "custom"
-output_path = "resources/icons/icon_android.png"
+output_path = "tools/assets/icons/icon_android.png"
 
 [icons.transform]
 default_mask = false
@@ -43,7 +43,7 @@ default_mask = false
 [[icons]]
 name = "ios"
 type = "custom"
-output_path = "resources/icons/icon_ios.png"
+output_path = "tools/assets/icons/icon_ios.png"
 
 [icons.transform]
 default_mask = false
@@ -52,7 +52,7 @@ resize = { width = 1024, height = 1024 }
 [[icons]]
 name = "ios"
 type = "custom"
-output_path = "resources/icons/icon_ios.png"
+output_path = "tools/assets/icons/icon_ios.png"
 
 [icons.transform]
 default_mask = false
@@ -63,7 +63,7 @@ resize = { width = 1024, height = 1024 }
 name = "tauri icon"
 type = "tauri"
 project_path = "ui/src-tauri"
-output_path = "resources/icons"
+output_path = "tools/assets/icons"
 targets = ["win", "mac", "linux"]
 
 [[icons]]
