@@ -1,4 +1,4 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-exec cargo run --quiet --manifest-path "$root/tools/Cargo.toml" --package run -- "$@"
+exec app_scripts --app-scripts "$root/app_scripts.toml" run "$@"

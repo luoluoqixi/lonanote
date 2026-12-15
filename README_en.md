@@ -2,7 +2,7 @@
 
 [中文](./README.md) | [English](./README_en.md)
 
-A local-first, open-source note-taking app built with **TypeScript** and **Rust**.
+A local-first, open-source note-taking app. The current development version is being rewritten in **Rust** with **NSH**.
 
 ## 🎉 Introduction
 
@@ -18,7 +18,7 @@ Notes are **stored offline** in plain Markdown format, allowing seamless migrati
 - **Local storage** - Plain Markdown files, no vendor lock-in
 - **File-system based** - No proprietary databases
 - **WYSIWYG editing** - Real-time preview
-- **Architecture** - Tauri + React Native Web on desktop, Expo / React Native on mobile, Rust in the core layer
+- **Architecture** - Desktop and mobile share Rust application logic and an NSH UI. iOS and Android use dedicated native projects.
 
 ### 📸 Screenshots
 
@@ -32,8 +32,8 @@ Notes are **stored offline** in plain Markdown format, allowing seamless migrati
 #### Mobile (Light/Dark Mode)
 
 <p>
-    <img src="./docs/screenshots/mobile-02.png" width="30%" />
-    <img src="./docs/screenshots/mobile-dark-02.png" width="30%" />
+    <img src="./docs/screenshots/mobile-01.png" width="30%" />
+    <img src="./docs/screenshots/mobile-dark-01.png" width="30%" />
 </p>
 
 ### 🎹 Shortcuts
@@ -76,7 +76,7 @@ LonaNote is under active development—contributions welcome!
 
 ## 🔨 Development Guide
 
-See [Developer Documentation](./ui/README.md).
+See [Developer Documentation](./docs/dev/dev.md).
 
 
 ## 🙏 Acknowledgments

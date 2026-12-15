@@ -2,7 +2,7 @@
 
 [中文](./README.md) | [English](./README_en.md)
 
-一款本地优先的开源笔记软件，使用 **TypeScript** 和 **Rust** 编写。
+一款本地优先的开源笔记软件，当前开发版使用 **Rust** 和 **NSH** 重写。
 
 ## 🎉 简介
 
@@ -18,7 +18,7 @@
 - **本地存储** - 完全本地存储 Markdown 文本文件
 - **使用原始文件系统** - 无数据库
 - **所见即所得编辑** - 实时预览
-- **架构** - 桌面端使用 Tauri + React Native Web，移动端使用 Expo / React Native，核心使用 Rust
+- **架构** - 桌面端和移动端共享 Rust 业务逻辑与 NSH 界面，iOS 和 Android 使用独立原生工程
 
 ### 📸 屏幕截图
 
@@ -79,7 +79,7 @@
 
 ## 🔨 开发指南
 
-请查看 [开发文档](./ui/README.md)
+请查看 [开发文档](./docs/dev/dev.md)
 
 
 ## 🙏 致谢

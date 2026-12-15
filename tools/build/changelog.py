@@ -3,6 +3,7 @@
 
 import codecs
 import os
+import re
 import sys
 
 import utils
@@ -24,31 +25,16 @@ def main():
 
     if os.path.exists(changelog_path):
         with open(changelog_path, "r", encoding="utf8") as f:
-            lines = f.readlines()
+            # 首次发布或没有公开远端时，版本标题没有比较链接。
+            heading = re.compile(r"^#{1,3}\s+\[?v\d+\.\d+\.\d+(?=[\]\s+-]|$)")
             current_version = False
-            for line in lines:
-                line = line.strip()
-                if line.startswith(f"### [v") and current_version:
-                    break
-                if line.startswith(f"## [v") and current_version:
-                    break
-                if line.startswith(f"# [v") and current_version:
-                    break
+            for line in f:
+                if heading.match(line):
+                    if current_version:
+                        break
+                    current_version = True
                 if current_version:
-                    print(line)
-                else:
-                    if line.startswith(f"# [v"):
-                        if current_version == False:
-                            current_version = True
-                            print(line)
-                    elif line.startswith(f"## [v"):
-                        if current_version == False:
-                            current_version = True
-                            print(line)
-                    elif line.startswith(f"### [v"):
-                        if current_version == False:
-                            current_version = True
-                            print(line)
+                    print(line.rstrip("\r\n"))
     else:
         print(f"{release_title}")
 

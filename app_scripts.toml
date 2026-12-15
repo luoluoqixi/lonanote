@@ -1,0 +1,86 @@
+# LonaNote 的开发、构建、图标与发布配置。所有相对路径以当前目录为基准。
+schema_version = 1
+
+[scripts]
+dev = ["nsh_build", "dev"]
+"dev:ios" = ["nsh_build", "dev", "ios"]
+"dev:android" = ["nsh_build", "dev", "android"]
+"init:ios" = ["nsh_build", "init", "ios"]
+"init:android" = ["nsh_build", "init", "android"]
+doctor = ["nsh_build", "doctor"]
+
+build = ["nsh_build", "build"]
+"build:mac" = ["nsh_build", "build", "macos"]
+"build:win" = ["nsh_build", "build", "windows"]
+"build:linux" = ["nsh_build", "build", "linux"]
+"build:ios" = ["nsh_build", "build", "ios"]
+"build:android" = ["nsh_build", "build", "android"]
+
+package = ["nsh_build", "package"]
+"package:mac" = ["nsh_build", "package", "macos"]
+"package:win" = ["nsh_build", "package", "windows"]
+"package:linux" = ["nsh_build", "package", "linux"]
+"package:ios" = ["nsh_build", "package", "ios"]
+"package:android" = ["nsh_build", "package", "android"]
+
+# 工具迁出后，各自检查自己的 workspace。
+lint = ["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]
+"lint:rust" = ["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]
+
+# app_scripts run icon 直接调用内置模块，无需 scripts.icon。
+[icon.common]
+icon = "tools/assets/icons/icon.png"
+mask_path = "tools/assets/icons/mask.png"
+
+[icon.common.transform]
+default_mask = false
+resize = { width = 1024, height = 1024 }
+
+[[icon.outputs]]
+name = "default_workspace"
+type = "custom"
+output_path = "crates/core/assets/default_workspace/assets/images/icon.png"
+transform = { default_mask = true }
+
+[[icon.outputs]]
+name = "android"
+type = "custom"
+output_path = "platform/android/app/src/main/res/drawable-nodpi/ic_launcher.png"
+
+[[icon.outputs]]
+name = "ios"
+type = "custom"
+output_path = "platform/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+
+# 仅 run release 使用。规则按声明顺序输出，同组类型共用升版与显示策略。
+[release]
+tag_prefix = "v"
+initial_version = "0.1.0"
+treat_major_zero_as_stable = false
+groups = [
+  { section = "✨ Features", types = ["feat", "✨"], increment = "minor" },
+  { section = "🐛 Fixes", types = ["fix", "🐛", "🚑️", "🔒️", "🚨", "🩹"], increment = "patch" },
+  { section = "📝 Documentation", types = ["docs", "📝", "📄"], increment = "patch" },
+  { section = "🎨 Styling", types = ["style", "🎨", "💄"], increment = "patch" },
+  { section = "♻️ Refactor", types = ["refactor", "♻️", "🔥", "🚚", "💥", "🏗️", "⚰️"], increment = "patch" },
+  { section = "🌐 Localization", types = ["🌐"], increment = "patch" },
+  { section = "⚡ Performance", types = ["perf", "⚡"], increment = "patch" },
+  { section = "⏪️ Revert", types = ["revert", "⏪️"], increment = "patch" },
+  { section = "🧪 Testing", types = ["test", "🧪", "✅"], increment = "none" },
+  { section = "💼 Other", types = ["build", "chore", "ci", "🚧"], increment = "none", hidden = true },
+]
+
+[release.changelog]
+path = "CHANGELOG.md"
+header = "# Changelog\n"
+
+# 根 workspace 的两个库继承 workspace.package.version，app 有独立版本字段。
+[[release.projects]]
+name = "rust"
+path = "."
+package_type = "cargo"
+
+[[release.projects]]
+name = "app"
+path = "app"
+package_type = "cargo"

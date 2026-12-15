@@ -1,2 +1,3 @@
 @echo off
-cargo run --quiet --manifest-path "%~dp0tools\Cargo.toml" --package run -- %*
+app_scripts --app-scripts "%~dp0app_scripts.toml" run %*
+exit /b %errorlevel%

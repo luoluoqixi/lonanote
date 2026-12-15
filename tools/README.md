@@ -1,17 +1,24 @@
-# LonaNote 工具
+# LonaNote 工具链
 
-在仓库根目录执行 `sh run help` 查看命令。Windows 可使用 `run.cmd`。应用和工具使用两个独立的 Cargo workspace。
+项目根目录的 [app_scripts.toml](../app_scripts.toml) 管理脚本、图标和发布规则。首次安装、更新全局工具和从本地源码安装的步骤见[开发指南](../docs/dev/dev.md)。
+
+`sh run` 与 Windows 的 `run.cmd` 直接转交 `app_scripts run`，例如 `sh run dev:ios`。也可在任意子目录执行 `app_scripts run dev:ios`。
 
 | 命令 | 用途 |
 | --- | --- |
-| `sh run dev` | 调用 `nsh run` 启动当前桌面平台 |
-| `sh run dev:ios`、`sh run dev:android` | 每次选择设备，构建并安装 Debug 应用 |
-| `sh run build:ios`、`sh run build:android` | 构建 Release 应用，不安装 |
-| `sh run package:ios`、`sh run package:android` | 导出移动端安装包并核对调试符号 |
-| `sh run doctor` | 列出移动端工具版本、Rust targets 和原生工程模板信息 |
-| `sh run icon` | 从 `tools/assets/icons/icon.png` 生成原生工程和默认工作区图标 |
-| `sh run lint` | 对应用和工具两个 workspace 执行 Clippy |
+| `sh run help`、`sh run doctor` | 命令清单和工具链诊断 |
+| `sh run dev` | 本机桌面开发，转发 nsh run |
+| `sh run dev:ios`、`sh run dev:android` | 每次选择设备，构建并启动隔离 ID 的 Debug 应用 |
+| `sh run build:ios`、`sh run build:android` | 编译 Release，不安装 |
+| `sh run package:ios`、`sh run package:android` | 本地导出 IPA、APK、AAB 和符号，验证签名或符号匹配 |
+| `sh run build`、`sh run package:mac` | 调用官方桌面打包，支持 mac、win、linux 后缀 |
+| `sh run icon` | 用 tools/assets/icons 的图标及遮罩生成三个输出 |
+| `sh run lint` | 检查应用 Cargo workspace |
+| `sh run release --dry-run` | 只读预览版本、文件和变更日志 |
+| `sh run release` | 更新 CHANGELOG、根和 app Cargo 版本、相关 Cargo.lock 条目 |
+| `sh run release --commit` | 更新文件、签名提交、创建附注标签并打印推送命令 |
+| `sh run release --push` | 完成本地提交和标签，先打印命令再推送 |
 
-[run/config/run_config.toml](run/config/run_config.toml) 管理命令分发。运行器支持平台覆写，配置命令后面的参数原样追加到最后一条子命令。例如 `sh run dev --help` 和 `sh run dev -- --help` 都可以查看 NSH 的帮助。
+发布前请核对 `nsh.json`、Xcode 和 Gradle 的版本和构建号，这些仍由应用手动管理。先预览，再选择一种写入方式，可加 `--major`、`--minor` 或 `--patch`。提交和推送模式要求工作区干净。网络失败后在本仓库直接重试输出的推送命令，无需重新执行 release。旧 CI 的打包脚本仍针对之前的工程结构，本次没有启用商店发布。
 
-移动端的环境、签名、调试、产物路径以及初始化规则见 [build_nsh_mobile](build_nsh_mobile/README.md)。桌面平台继续使用 NSH CLI。图标输出路径在 [icon_config.toml](icon_gen/config/icon_config.toml) 中维护。
+Xcode 打开 `platform/ios/LonaNote.xcodeproj`，Android Studio 打开 `platform/android`。IDE 回调通过 `NSH_BUILD_BIN`、Cargo 安装目录或 PATH 查找 nsh_build，命令行构建自动传入当前程序。使用 `nsh_build doctor ios` 或 `nsh_build doctor android` 单独诊断。签名、调试和导出说明见 [移动端指南](mobile.md)。
