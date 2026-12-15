@@ -1,0 +1,2 @@
+// 可在 Xcode 的 Signing & Capabilities 中设置团队，也可以在本地文件中填写 DEVELOPMENT_TEAM。
+#include? "Local.xcconfig"

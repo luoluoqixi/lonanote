@@ -1,7 +1,4 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-MANIFEST_PATH="$SCRIPT_DIR/tools/Cargo.toml"
-
-exec cargo run --manifest-path "$MANIFEST_PATH" --package run -- "$@"
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec cargo run --quiet --manifest-path "$root/tools/Cargo.toml" --package run -- "$@"

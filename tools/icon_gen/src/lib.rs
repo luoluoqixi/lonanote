@@ -2,6 +2,7 @@ mod config;
 
 use anyhow::Result;
 use image::{
+    buffer::ConvertBuffer,
     codecs::{
         ico::IcoFrame,
         png::{CompressionType, FilterType, PngEncoder},
@@ -30,7 +31,13 @@ fn save_img(img: &RgbaImage, file_path: &Path) -> Result<()> {
     if lower_file_path.ends_with(".png") {
         let encoder =
             PngEncoder::new_with_quality(writer, CompressionType::Best, FilterType::NoFilter);
-        img.write_with_encoder(encoder)?;
+        // iOS 的图标不能带 Alpha 通道。仅在所有像素都不透明时无损省略它。
+        if img.pixels().all(|pixel| pixel[3] == 255) {
+            let rgb: image::RgbImage = img.convert();
+            rgb.write_with_encoder(encoder)?;
+        } else {
+            img.write_with_encoder(encoder)?;
+        }
     } else if lower_file_path.ends_with(".ico") {
         let mut frames = Vec::new();
         for size in [32, 16, 24, 48, 64, 256] {

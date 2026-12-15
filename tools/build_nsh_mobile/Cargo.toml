@@ -1,0 +1,16 @@
+[package]
+name = "build_nsh_mobile"
+version.workspace = true
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+clap = { workspace = true, features = ["derive"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+toml.workspace = true
+tempfile = "3"
+object = { version = "0.40", default-features = false, features = ["read_core", "std", "elf", "unaligned"] }
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

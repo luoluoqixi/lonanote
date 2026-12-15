@@ -1,2 +1,2 @@
 @echo off
-cargo run --manifest-path=tools/Cargo.toml --release --package run %*
+cargo run --quiet --manifest-path "%~dp0tools\Cargo.toml" --package run -- %*

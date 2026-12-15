@@ -32,5 +32,6 @@ fn main() {
     init_logger();
     if let Err(err) = _main() {
         error!("{:#?}", err.to_string().red());
+        std::process::exit(1);
     }
 }

@@ -1,27 +1,17 @@
-use std::{
-    path::{absolute, PathBuf},
-    sync::LazyLock,
-};
+use std::{path::PathBuf, sync::LazyLock};
 
 pub static CURRENT_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
-    absolute(
-        std::env::current_exe()
-            .unwrap()
-            .parent()
-            .unwrap() // /release
-            .parent()
-            .unwrap() // /target
-            .parent()
-            .unwrap(),
-    )
-    .unwrap()
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_owned()
 });
 
 pub static REPO_ROOT: LazyLock<PathBuf> =
-    LazyLock::new(|| absolute(CURRENT_PATH.join("../")).unwrap());
+    LazyLock::new(|| CURRENT_PATH.parent().unwrap().to_owned());
 
 pub static RUN_CONFIG_PATH: LazyLock<PathBuf> =
-    LazyLock::new(|| absolute(CURRENT_PATH.join("run/config/run_config.toml")).unwrap());
+    LazyLock::new(|| CURRENT_PATH.join("run/config/run_config.toml"));
 
 pub static RUN_CONFIG: LazyLock<RunConfig> = LazyLock::new(|| {
     let content = std::fs::read_to_string(RUN_CONFIG_PATH.as_path()).unwrap();
