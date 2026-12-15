@@ -1867,6 +1867,7 @@ name = "nsh-app-lonanote"
 version = "1.1.0"
 dependencies = [
  "env_logger",
+ "log",
  "lonanote-core",
  "nsh-base",
  "nsh-core",

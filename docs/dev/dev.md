@@ -62,7 +62,9 @@ sh run doctor
 | `cargo +nightly test --workspace --locked` | 运行 workspace 测试 |
 | `sh run icon` | [更新五个平台和默认工作区的图标](#更新应用图标) |
 
-移动端每次启动都会等待选择设备。安装并启动后命令退出，改动后重新运行即可。要调试断点或查看崩溃日志，可直接用 Xcode 打开 [LonaNote.xcodeproj](../../platform/ios/LonaNote.xcodeproj)，或用 Android Studio 打开 [platform/android](../../platform/android/)。两个工程已接入 Rust 构建，无需执行 `init`。
+移动端用 ↑ / ↓ 选择设备，Enter 确认，Esc 取消。iOS 可按 `a` 展开其他模拟器。`dev` 在启动后持续显示应用日志，Ctrl+C 结束会话。可加 `--no-logs` 在启动后退出。Rust 业务日志使用 `log::info!` 等宏，详见[构建输出与 Rust 日志](../../tools/mobile.md#构建输出与-rust-日志)。
+
+要调试断点或查看崩溃日志，可直接用 Xcode 打开 [LonaNote.xcodeproj](../../platform/ios/LonaNote.xcodeproj)，或用 Android Studio 打开 [platform/android](../../platform/android/)。两个工程已接入 Rust 构建，无需执行 `init`。
 
 ### 从哪里开始修改
 
@@ -103,7 +105,12 @@ monochrome = "tools/assets/icons/android/monochrome.png"  # 省略时自动生�
 | iOS | `sh run build:ios` | `sh run package:ios` |
 | Android | `sh run build:android` | `sh run package:android` |
 
-桌面的 `build` 和 `package` 都调用 `nsh package`，可加 `:mac`、`:win` 或 `:linux` 指定平台。移动端默认构建 Release，`package` 会执行所需编译，可直接运行。iOS 默认导出到 `dist/ios/debugging/`，Android 默认导出到 `dist/android/local/`。这些本地包用于验收，上架前请按[移动端指南](../../tools/mobile.md)配置分发签名并保留调试符号。
+桌面的 `build` 和 `package` 都调用 `nsh package`，可加 `:mac`、`:win` 或 `:linux` 指定平台。移动端默认构建 Release，三个移动端命令均可加 `--verbose` 查看详细输出。
+
+- `build` 在交互终端中选择设备并安装，不自动启动。Release 可能更新同包名应用。只需编译时使用 `sh run build:ios --no-install` 或 `sh run build:android --no-install`，非交互环境默认跳过安装。
+- `package` 直接编译和导出，始终无需选择设备，也不会安装。
+
+iOS 默认导出到 `dist/ios/debugging/`，Android 默认导出到 `dist/android/local/`。这些本地包用于验收，上架前请按[移动端指南](../../tools/mobile.md)配置分发签名并保留调试符号。
 
 ## 版本与变更日志
 

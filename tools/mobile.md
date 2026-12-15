@@ -12,11 +12,20 @@ sh run dev:ios
 sh run dev:android
 ~~~
 
-- 每次都要输入编号，只有一台设备时也会等你选择。输入 `q` 或结束输入会取消，命令以非零状态退出，不执行构建和安装。
-- iOS 优先显示可用真机和已启动的模拟器。输入 `a` 展开其余模拟器。只有未启动的模拟器时直接显示完整列表。选择模拟器后会自动启动它。
-- Android 从 `adb devices -l` 读取在线设备，自动排除离线和未授权设备。授权 USB 调试后，按编号选择目标手机。CLI 只为它的 ABI 构建 Debug 库。
+- 在终端用 ↑ / ↓ 移动，Enter 确认，Esc 或 `q` 取消。即使只有一台设备，也要确认后才会安装。长列表可用 Page Up / Page Down 翻页。管道输入或简易终端下，`dev` 保留编号选择，输入结束时取消。
+- iOS 优先展示真机和已启动的模拟器。按 `a` 或选中列表末尾的展开项可查看未启动的模拟器。选择后会自动开机并等待系统就绪。指定模拟器时只编译当前架构。
+- Android 只展示 `adb devices -l` 中已授权且在线的设备。Debug 构建只编译所选设备的 ABI。
 - 两端的 Debug 标识均为 `com.luoluoqixi.lonanote.nshdebug`，与现有正式版和旧开发版隔离。Release 使用 `com.luoluoqixi.lonanote`。
-- 命令行的移动端 `dev` 完成构建、安装、启动后退出。改动 Rust 或原生代码后可重新执行命令，也可以从 IDE 运行。当前没有文件监听、自动重启或持续日志跟随。
+
+### 构建输出与 Rust 日志
+
+移动端 `dev`、`build` 和 `package` 都会显示当前阶段、耗时和编译输出。交互终端在等待时显示动态省略号。默认折叠 Xcode 的环境设置、临时路径和 Gradle 跳过的任务。需要排查完整命令时追加 `--verbose`。详细输出可能包含本机路径、签名信息和环境变量，请检查后再分享。
+
+`dev` 默认在启动后持续输出应用日志。Rust 业务代码可以用 `log::info!`、`log::warn!` 和 `log::error!`。Android 请优先使用 `log`，不要依赖 `println!`。
+
+- iOS 模拟器通过 `simctl`、真机通过 `devicectl` 连接标准输出和标准错误。Ctrl+C 会结束控制台会话，信号可能一并终止应用。
+- Android 根据本次启动的进程号过滤 `adb logcat`，默认展示 NSH 日志、AndroidRuntime 错误和 libc 致命错误。`--verbose` 可显示此进程的其他日志。Ctrl+C 停止监听，应用可继续运行。
+- 只需安装并启动时，使用 `sh run dev:ios --no-logs` 或 `sh run dev:android --no-logs`。改动源码后重新执行 `dev` 或使用 IDE 构建，日志跟随不会自动重新编译。
 
 ## 工具与原生配置
 
@@ -53,14 +62,20 @@ IDE 的 Debug 构建默认包含项目配置的 ABI。CLI 使用选中设备的 
 
 ## 构建和打包
 
-移动端的 `build` 和 `package` 都默认使用 Release，无需传 `--release`。`package` 会完成所需构建，可以直接执行。两者都不会向设备安装 Release 包，也不会上传到商店。
+移动端 `build` 和 `package` 默认使用 Release。两者都不会上传到商店。
+
+- 交互终端执行 `build` 时先选设备，编译后安装到该设备，不自动启动。**Release 可能更新同包名的已安装应用**。开发调试请使用 `dev`。
+- 只编译时运行 `sh run build:ios --no-install` 或 `sh run build:android --no-install`。标准输入或输出重定向时，`build` 自动跳过选择和安装。建议 CI 显式加 `--no-install`，即使分配了终端也不会等待输入。
+- `package` 始终不选设备、不安装。命令会完成构建、导出和符号校验，无需先执行 `build`。
 
 | 命令 | 默认产物 |
 | --- | --- |
-| `sh run build:ios` | `target/mobile/ios/Build/Products/Release-iphoneos/LonaNote.app` |
+| `sh run build:ios` | `target/mobile/ios/Build/Products/Release-<sdk>/LonaNote.app` |
 | `sh run build:android` | `platform/android/app/build/outputs/apk/release/app-release.apk` |
 | `sh run package:ios` | `dist/ios/debugging/LonaNote.ipa` 和 `App.xcarchive`，dSYM 位于归档中的 `dSYMs/` |
 | `sh run package:android` | `dist/android/local/` 中的 `app-release.apk`、`app-release.aab` 和 `native-debug-symbols.zip` |
+
+iOS 选择模拟器时 `<sdk>` 为 `iphonesimulator`，真机和纯构建时为 `iphoneos`。
 
 **签名和编译模式分别控制。** 默认本地包适合验收，不能直接用来上架。Android 的本地 Release 包和正式应用共用包名，若设备已安装不同签名的正式应用，请用独立 Debug 版测试，避免卸载或覆盖已有数据。
 

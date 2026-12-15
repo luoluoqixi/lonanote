@@ -8,9 +8,9 @@
 | --- | --- |
 | `sh run help`、`sh run doctor` | 命令清单和工具链诊断 |
 | `sh run dev` | 本机桌面开发，转发 nsh run |
-| `sh run dev:ios`、`sh run dev:android` | 每次选择设备，构建并启动隔离 ID 的 Debug 应用 |
-| `sh run build:ios`、`sh run build:android` | 编译 Release，不安装 |
-| `sh run package:ios`、`sh run package:android` | 本地导出 IPA、APK、AAB 和符号，验证签名或符号匹配 |
+| `sh run dev:ios`、`sh run dev:android` | 选择设备并启动 Debug，持续输出日志，加 `--no-logs` 可在启动后退出 |
+| `sh run build:ios`、`sh run build:android` | 选择设备并安装 Release，加 `--no-install` 或在非交互环境下仅编译 |
+| `sh run package:ios`、`sh run package:android` | 无需设备，本地导出 IPA、APK、AAB 和符号并校验 |
 | `sh run build`、`sh run package:mac` | 调用官方桌面打包，支持 mac、win、linux 后缀 |
 | `sh run icon` | [生成五个平台和默认工作区的图标](../docs/dev/dev.md#更新应用图标)，同步移动端原生资源 |
 | `sh run lint` | 检查应用 Cargo workspace |

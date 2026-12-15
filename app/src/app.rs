@@ -8,6 +8,8 @@ use nsh_core::prelude::*;
 /// 应用根组件。
 #[component]
 pub fn App() -> impl IntoElement {
+    #[cfg(all(debug_assertions, any(target_os = "ios", target_os = "android")))]
+    log::info!("LonaNote Rust UI 已启动");
     // 只传递宿主环境，工作区和设置在需要时再加载。
     system_locale::init_system_locale(locale().as_str());
     if let Some(data_dir) = data_dir() {

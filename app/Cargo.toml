@@ -8,6 +8,7 @@ publish = false
 nsh-core = "0.9.0"
 nsh-base = "0.9.0"
 env_logger = "0.11"
+log = "0.4"
 lonanote-core = { path = "../crates/core" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
