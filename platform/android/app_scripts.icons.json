@@ -1,0 +1,15 @@
+{
+  "mipmap-anydpi-v26/ic_launcher.xml": "5e0a0c9ac5478545f3c03c3e2bda2ff09dac82815c2428248de58e6b5b6a0d94",
+  "mipmap-anydpi-v26/ic_launcher_round.xml": "5e0a0c9ac5478545f3c03c3e2bda2ff09dac82815c2428248de58e6b5b6a0d94",
+  "mipmap-hdpi/ic_launcher_foreground.png": "d38c7ede421188e16a4ce0ecad001dc642d13e672e22b166f37be4cd24b61a65",
+  "mipmap-hdpi/ic_launcher_monochrome.png": "3f592afe9fc3831fe1071063fb94b27eb3ed3959c5661c280a3688702ad90213",
+  "mipmap-mdpi/ic_launcher_foreground.png": "52e37aa2799dd5034eb575dd22a1cbe80bbc34b0d7f4a9706e4d34d08bfa8a4c",
+  "mipmap-mdpi/ic_launcher_monochrome.png": "903f451a385dfa4471577d12242282127612cffc9cbcdbe46aa88dce3e979620",
+  "mipmap-xhdpi/ic_launcher_foreground.png": "9da6104f1834670a19839ac8b7d60b7f7683476b3c673150ec3673c4a4f32eca",
+  "mipmap-xhdpi/ic_launcher_monochrome.png": "e4c2ae60e63551fbcfe6f1af28742ed938912c28ee839795b575cdf49a9c38a6",
+  "mipmap-xxhdpi/ic_launcher_foreground.png": "f51f6b6cf5b1a3d35e92755d53a43ed5e30860b1f9e38a49fba0c21704d545fe",
+  "mipmap-xxhdpi/ic_launcher_monochrome.png": "21e047ddf0507bb6494cc5486b0f03fa5653194726963b5479cfe745103869c1",
+  "mipmap-xxxhdpi/ic_launcher_foreground.png": "e67c3f6d26cbd3a4194a5a1817585bdc8b74a7f0dffbbfc465616dab64b37347",
+  "mipmap-xxxhdpi/ic_launcher_monochrome.png": "2b3708f43198df2678f3d80fb1e464c7e2084fdc5d1c7cce3b6871212e9dadd8",
+  "values/ic_launcher_background.xml": "388bc8d9ca68791f6d4b769299a4e72791d5aae47c28d57e7cfe53773edb0927"
+}

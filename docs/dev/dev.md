@@ -60,7 +60,7 @@ sh run doctor
 | `sh run dev:android` | 从已授权且在线的 adb 设备中选择目标，构建并启动 Debug 应用 |
 | `sh run lint` | 对整个 Cargo workspace 运行 Clippy，将警告视为错误 |
 | `cargo +nightly test --workspace --locked` | 运行 workspace 测试 |
-| `sh run icon` | 用 [图标源文件](../../tools/assets/icons/) 重新生成默认工作区、Android 和 iOS 图标 |
+| `sh run icon` | [更新五个平台和默认工作区的图标](#更新应用图标) |
 
 移动端每次启动都会等待选择设备。安装并启动后命令退出，改动后重新运行即可。要调试断点或查看崩溃日志，可直接用 Xcode 打开 [LonaNote.xcodeproj](../../platform/ios/LonaNote.xcodeproj)，或用 Android Studio 打开 [platform/android](../../platform/android/)。两个工程已接入 Rust 构建，无需执行 `init`。
 
@@ -70,6 +70,30 @@ sh run doctor
 - [crates/core](../../crates/core/) 和 [crates/utils](../../crates/utils/) 放共享业务逻辑与工具函数。成员列表见 [Cargo.toml](../../Cargo.toml)。
 - [platform](../../platform/) 放移动端原生源码、权限、签名和打包配置。`.nsh/` 和 `target/` 是生成目录。
 - 修改运行命令、图标输出或版本规则时，分别编辑 `app_scripts.toml` 的 `[scripts]`、`[icon]` 或 `[release]`。
+
+### 更新应用图标
+
+默认只需替换 [icon.png](../../tools/assets/icons/icon.png)，保留 1024 × 1024 的正方形画布和不透明背景。需要改变桌面图标的轮廓时，再更新同尺寸的 [mask.png](../../tools/assets/icons/mask.png)。在项目根目录执行 `sh run icon`，Windows 使用 `.\run.cmd icon`。构建和打包直接使用生成结果，换图后需要主动执行一次。
+
+| 平台 | 生成结果与使用位置 |
+| --- | --- |
+| Windows、Linux | 使用遮罩，生成 `icon_win.png`、`icon_linux.png`。NSH 按 [nsh.json](../../nsh.json) 中的路径打包为 Windows ICO 和 Linux PNG |
+| macOS | 使用遮罩并在每边留出 100 px，生成 `icon_mac.png`，NSH 打包时转换为多尺寸 ICNS |
+| iOS | 输出不含 Alpha 通道的 `icon_ios.png`，同步到 [AppIcon.appiconset](../../platform/ios/App/Assets.xcassets/AppIcon.appiconset/)，由 Xcode 生成各尺寸图标 |
+| Android | 保留完整的 `icon_android.png`，并向 [res](../../platform/android/app/src/main/res/) 写入五档密度的自适应图层、背景色和普通、圆形入口 XML |
+| 默认工作区 | 使用遮罩并写入 [默认工作区资源](../../crates/core/assets/default_workspace/assets/images/icon.png) |
+
+五张平台 PNG 均放在 [tools/assets/icons/](../../tools/assets/icons/)。Android 工程的 `minSdk` 为 26，默认使用 `adaptive`。当前图标可以自动分离纯色背景和单色标志，单色主题图层从前景的 Alpha 生成。更换为渐变背景或复杂标志时，在 [app_scripts.toml](../../app_scripts.toml) 已有的 `[icon.outputs.android]` 中按需启用以下字段。前景和单色图需透明底，背景图需完全不透明，三者均使用正方形 PNG。
+
+```toml
+foreground = "tools/assets/icons/android/foreground.png"
+background = "tools/assets/icons/android/background.png"  # 纯色也可写成 "#2D2E30"
+monochrome = "tools/assets/icons/android/monochrome.png"  # 省略时自动生成，false 关闭
+```
+
+`foreground_inset = 0.16` 为前景和单色图的每边留出 16% 的画布。若素材已留好安全边距，可改为 `0.0`。各图层可单独覆盖，未指定的部分仍需符合自动提取条件。自定义图层只影响 Android 自适应资源。
+
+请将生成资源与 [app_scripts.icons.json](../../platform/android/app_scripts.icons.json) 一并纳入版本管理。该清单用于检查 Android 资源是否被手改。遇到冲突时先将自定义素材移到输入目录并配置路径，再重新生成。
 
 ## 构建与打包
 

@@ -3,6 +3,11 @@
   "id": "com.luoluoqixi.lonanote",
   "version": "1.1.0",
   "build": 1,
+  "icon": {
+    "windows": "tools/assets/icons/icon_win.png",
+    "macos": "tools/assets/icons/icon_mac.png",
+    "linux": "tools/assets/icons/icon_linux.png"
+  },
   "rust": "app",
   "root": "App"
 }

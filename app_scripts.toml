@@ -42,15 +42,48 @@ type = "custom"
 output_path = "crates/core/assets/default_workspace/assets/images/icon.png"
 transform = { default_mask = true }
 
+# NSH 根据 nsh.json 的 icon 配置将平台 PNG 转为 ICO、ICNS 和 Linux 图标。
+[[icon.outputs]]
+name = "windows"
+type = "custom"
+output_path = "tools/assets/icons/icon_win.png"
+transform = { default_mask = true }
+
+[[icon.outputs]]
+name = "macos"
+type = "custom"
+output_path = "tools/assets/icons/icon_mac.png"
+transform = { default_mask = true, blank_size = 100 }
+
+[[icon.outputs]]
+name = "linux"
+type = "custom"
+output_path = "tools/assets/icons/icon_linux.png"
+transform = { default_mask = true }
+
 [[icon.outputs]]
 name = "android"
-type = "custom"
-output_path = "platform/android/app/src/main/res/drawable-nodpi/ic_launcher.png"
+type = "android"
+output_path = "tools/assets/icons/icon_android.png"
+project_path = "platform/android"
+
+[icon.outputs.android]
+mode = "adaptive"
+foreground_inset = 0.16
+# 以下图层均可独立指定。默认从纯色底图标提取前景、背景并生成单色图。
+# foreground = "tools/assets/icons/android/foreground.png"
+# background = "tools/assets/icons/android/background.png"  # 也支持 "#2D2E30"
+# monochrome = "tools/assets/icons/android/monochrome.png"  # 也支持 true 或 false
 
 [[icon.outputs]]
 name = "ios"
-type = "custom"
-output_path = "platform/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+type = "ios"
+output_path = "tools/assets/icons/icon_ios.png"
+project_path = "platform/ios"
+
+[icon.outputs.ios]
+asset_catalog = "App/Assets.xcassets"
+app_icon = "AppIcon"
 
 # 仅 run release 使用。规则按声明顺序输出，同组类型共用升版与显示策略。
 [release]

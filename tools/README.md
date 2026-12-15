@@ -12,7 +12,7 @@
 | `sh run build:ios`、`sh run build:android` | 编译 Release，不安装 |
 | `sh run package:ios`、`sh run package:android` | 本地导出 IPA、APK、AAB 和符号，验证签名或符号匹配 |
 | `sh run build`、`sh run package:mac` | 调用官方桌面打包，支持 mac、win、linux 后缀 |
-| `sh run icon` | 用 tools/assets/icons 的图标及遮罩生成三个输出 |
+| `sh run icon` | [生成五个平台和默认工作区的图标](../docs/dev/dev.md#更新应用图标)，同步移动端原生资源 |
 | `sh run lint` | 检查应用 Cargo workspace |
 | `sh run release --dry-run` | 只读预览版本、文件和变更日志 |
 | `sh run release` | 更新 CHANGELOG、根和 app Cargo 版本、相关 Cargo.lock 条目 |
