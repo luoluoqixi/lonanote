@@ -16,6 +16,15 @@ sh run dev:android
 - iOS 默认列出全部可用设备，依次为真机、已启动的模拟器和未启动的模拟器。列表超过终端高度时可滚动。选中未启动的模拟器后会自动开机并等待系统就绪，构建时只编译所选模拟器的当前架构。
 - Android 只展示 `adb devices -l` 中已授权且在线的设备。Debug 构建只编译所选设备的 ABI。
 
+### 应用显示名
+
+| 模式 | 中文（简体和繁体） | 其他语言默认名称 |
+| --- | --- | --- |
+| Debug | 露娜笔记-开发 | `lonanote-dev` |
+| Release | 露娜笔记 | `lonanote` |
+
+系统按语言偏好选择图标名称。iOS 从 [App/Names](../platform/ios/App/Names/) 按构建配置选取 `InfoPlist.strings`，英文回退值由 Xcode 的 `APP_DISPLAY_NAME` 提供。Android 使用 [main](../platform/android/app/src/main/res/) 的 `app_name` 和 [debug](../platform/android/app/src/debug/res/) 的覆盖资源。改名时同步更新 [Rust 标题](../app/src/app.rs) 及其测试。显示名独立于工程名、产物文件名和包名。
+
 ### 应用标识与旧版升级
 
 LonaNote 沿用 RN 版的移动端标识。Xcode 和 Gradle 将当前构建的实际标识传给 Rust，`nsh.json` 保持基础 ID。

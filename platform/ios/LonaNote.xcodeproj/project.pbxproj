@@ -7,11 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A72DEC59AE4BF026BA007A00 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A72DEC59AE4BF026BA007A01 /* InfoPlist.strings */; };
 		435A2425DEF46BD2727766AA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1D98B7A405D1101BCCE1A333 /* Assets.xcassets */; };
 		90FE487DD5471543BA7629D1 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 955945D800E029FFB6B4131E /* main.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A72DEC59AE4BF026BA007A02 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "Names/$(CONFIGURATION)/en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		A72DEC59AE4BF026BA007A03 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "Names/$(CONFIGURATION)/zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		A72DEC59AE4BF026BA007A04 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "Names/$(CONFIGURATION)/zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		1D98B7A405D1101BCCE1A333 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3BA15508B583410191D81F87 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		59D77D9C16DA828CF830EECF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -40,6 +44,7 @@
 				1D98B7A405D1101BCCE1A333 /* Assets.xcassets */,
 				CCE97ACC33414D8431A7122F /* Bridge.h */,
 				59D77D9C16DA828CF830EECF /* Info.plist */,
+				A72DEC59AE4BF026BA007A01 /* InfoPlist.strings */,
 				955945D800E029FFB6B4131E /* main.swift */,
 			);
 			path = App;
@@ -100,6 +105,8 @@
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				"zh-Hans",
+				"zh-Hant",
 				Base,
 				en,
 			);
@@ -118,6 +125,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				435A2425DEF46BD2727766AA /* Assets.xcassets in Resources */,
+				A72DEC59AE4BF026BA007A00 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -156,6 +164,19 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		A72DEC59AE4BF026BA007A01 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A72DEC59AE4BF026BA007A02 /* en */,
+				A72DEC59AE4BF026BA007A03 /* zh-Hans */,
+				A72DEC59AE4BF026BA007A04 /* zh-Hant */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		0878DEA608428B49A2D34441 /* Debug */ = {
@@ -196,6 +217,7 @@
 					"-framework SystemConfiguration",
 					"-framework UserNotifications",
 				);
+				APP_DISPLAY_NAME = "lonanote-dev";
 				PRODUCT_BUNDLE_IDENTIFIER = com.luoluoqixi.lonanote.dev;
 				PRODUCT_NAME = LonaNote;
 				SDKROOT = iphoneos;
@@ -243,6 +265,7 @@
 					"-framework SystemConfiguration",
 					"-framework UserNotifications",
 				);
+				APP_DISPLAY_NAME = "lonanote";
 				PRODUCT_BUNDLE_IDENTIFIER = com.luoluoqixi.lonanote;
 				PRODUCT_NAME = LonaNote;
 				SDKROOT = iphoneos;

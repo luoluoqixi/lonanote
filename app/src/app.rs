@@ -5,6 +5,16 @@ use nsh_base::theme;
 use nsh_core::element::desktop::window as app_window;
 use nsh_core::prelude::*;
 
+fn app_name(language: &str, dev: bool) -> &'static str {
+    let primary = language.split(['-', '_']).next().unwrap_or_default();
+    match (primary.eq_ignore_ascii_case("zh"), dev) {
+        (true, true) => "露娜笔记-开发",
+        (true, false) => "露娜笔记",
+        (false, true) => "lonanote-dev",
+        (false, false) => "lonanote",
+    }
+}
+
 /// 应用根组件。
 #[component]
 pub fn App() -> impl IntoElement {
@@ -20,6 +30,9 @@ pub fn App() -> impl IntoElement {
         app_path::init_paths(paths);
     }
 
+    // 显示名跟随首选界面语言，避免受日期、数字等地区格式影响。
+    let dev = app_info().map_or(cfg!(debug_assertions), |info| info.development);
+    let name = app_name(locale_settings().languages.first().as_str(), dev);
     let count = signal(0_u32);
     let content = move || {
         view()
@@ -34,7 +47,7 @@ pub fn App() -> impl IntoElement {
                         .justify_center()
                         .gap_4()
                         .child(
-                            text("LonaNote")
+                            text(name)
                                 .text_size(px(30.0))
                                 .text_color(move || theme().foreground),
                         )
@@ -61,5 +74,21 @@ pub fn App() -> impl IntoElement {
     };
 
     // 桌面端创建窗口，移动端复用同一个根内容。
-    app_window().id("main").content(content)
+    app_window()
+        .id("main")
+        .title(name.to_owned())
+        .content(content)
+}
+
+#[cfg(test)]
+#[test]
+fn localized_app_names() {
+    for lang in ["zh", "zh-CN", "zh-Hant-TW", "zh_HK", "ZH-hans"] {
+        assert_eq!(app_name(lang, true), "露娜笔记-开发");
+        assert_eq!(app_name(lang, false), "露娜笔记");
+    }
+    for lang in ["en", "ja-JP", "fr", "zhx", ""] {
+        assert_eq!(app_name(lang, true), "lonanote-dev");
+        assert_eq!(app_name(lang, false), "lonanote");
+    }
 }

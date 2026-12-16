@@ -15,7 +15,12 @@ fn main() -> impl std::process::Termination {
     platform::run_app(
         platform::AppSource::Rust(platform::Root::of::<nsh_app_lonanote::App>()),
         platform::AppOptions {
-            title: "LonaNote".to_owned(),
+            title: if cfg!(debug_assertions) {
+                "lonanote-dev"
+            } else {
+                "lonanote"
+            }
+            .to_owned(),
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             app_id: "com.luoluoqixi.lonanote".to_owned(),
             size: (1024, 768),
