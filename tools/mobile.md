@@ -13,13 +13,23 @@ sh run dev:android
 ~~~
 
 - 在终端用 ↑ / ↓ 移动，Enter 确认，Esc 或 `q` 取消。即使只有一台设备，也要确认后才会安装。长列表可用 Page Up / Page Down 翻页。管道输入或简易终端下，`dev` 保留编号选择，输入结束时取消。
-- iOS 优先展示真机和已启动的模拟器。按 `a` 或选中列表末尾的展开项可查看未启动的模拟器。选择后会自动开机并等待系统就绪。指定模拟器时只编译当前架构。
+- iOS 默认列出全部可用设备，依次为真机、已启动的模拟器和未启动的模拟器。列表超过终端高度时可滚动。选中未启动的模拟器后会自动开机并等待系统就绪，构建时只编译所选模拟器的当前架构。
 - Android 只展示 `adb devices -l` 中已授权且在线的设备。Debug 构建只编译所选设备的 ABI。
-- 两端的 Debug 标识均为 `com.luoluoqixi.lonanote.nshdebug`，与现有正式版和旧开发版隔离。Release 使用 `com.luoluoqixi.lonanote`。
+
+### 应用标识与旧版升级
+
+LonaNote 沿用 RN 版的移动端标识。Xcode 和 Gradle 将当前构建的实际标识传给 Rust，`nsh.json` 保持基础 ID。
+
+| 构建模式 | iOS Bundle ID 与 Android applicationId | 对应旧版 |
+| --- | --- | --- |
+| Debug（`dev`） | `com.luoluoqixi.lonanote.dev` | RN 开发版 |
+| Release（`build`、`package`） | `com.luoluoqixi.lonanote` | RN 正式版 |
+
+两个模式可以共存。满足签名和版本要求时，同模式安装可能更新旧 RN 应用。早期 NSH 测试包的 `.nshdebug` 标识独立，换包名不会迁移其数据。Android 出现 `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 时先检查新旧签名，优先使用匹配的签名。卸载会删除应用私有数据，安装包备份不包含笔记或设置。iOS 真机需为对应 Bundle ID 配置签名。
 
 ### 构建输出与 Rust 日志
 
-移动端 `dev`、`build` 和 `package` 都会显示当前阶段、耗时和编译输出。交互终端在等待时显示动态省略号。默认折叠 Xcode 的环境设置、临时路径和 Gradle 跳过的任务。需要排查完整命令时追加 `--verbose`。详细输出可能包含本机路径、签名信息和环境变量，请检查后再分享。
+移动端 `dev`、`build` 和 `package` 都会显示当前阶段、耗时和编译输出。交互终端在等待时显示动态省略号，并保留 Cargo 的状态和诊断颜色。重定向时 Cargo 默认输出纯文本。可用 `CARGO_TERM_COLOR=never` 或 `CARGO_TERM_COLOR=always` 手动控制。默认折叠 Xcode 的环境设置、临时路径和 Gradle 跳过的任务。需要排查完整命令时追加 `--verbose`。详细输出可能包含本机路径、签名信息和环境变量，请检查后再分享。
 
 `dev` 默认在启动后持续输出应用日志。Rust 业务代码可以用 `log::info!`、`log::warn!` 和 `log::error!`。Android 请优先使用 `log`，不要依赖 `println!`。
 

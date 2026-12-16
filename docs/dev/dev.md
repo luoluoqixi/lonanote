@@ -62,7 +62,9 @@ sh run doctor
 | `cargo +nightly test --workspace --locked` | 运行 workspace 测试 |
 | `sh run icon` | [更新五个平台和默认工作区的图标](#更新应用图标) |
 
-移动端用 ↑ / ↓ 选择设备，Enter 确认，Esc 取消。iOS 可按 `a` 展开其他模拟器。`dev` 在启动后持续显示应用日志，Ctrl+C 结束会话。可加 `--no-logs` 在启动后退出。Rust 业务日志使用 `log::info!` 等宏，详见[构建输出与 Rust 日志](../../tools/mobile.md#构建输出与-rust-日志)。
+移动端用 ↑ / ↓ 选择设备，Enter 确认，Esc 取消。iOS 默认列出全部可用设备，长列表可用 Page Up / Page Down 翻页。`dev` 在启动后持续显示应用日志，Ctrl+C 结束会话。可加 `--no-logs` 在启动后退出。Rust 业务日志使用 `log::info!` 等宏，详见[构建输出与 Rust 日志](../../tools/mobile.md#构建输出与-rust-日志)。
+
+移动端沿用 RN 版的[应用标识](../../tools/mobile.md#应用标识与旧版升级)。Debug 使用 `com.luoluoqixi.lonanote.dev`，Release 使用 `com.luoluoqixi.lonanote`。同模式安装时请留意旧版数据与签名兼容性。
 
 要调试断点或查看崩溃日志，可直接用 Xcode 打开 [LonaNote.xcodeproj](../../platform/ios/LonaNote.xcodeproj)，或用 Android Studio 打开 [platform/android](../../platform/android/)。两个工程已接入 Rust 构建，无需执行 `init`。
 
@@ -119,5 +121,7 @@ iOS 默认导出到 `dist/ios/debugging/`，Android 默认导出到 `dist/androi
 - `sh run release` 更新 `CHANGELOG.md`、根目录和 `app/` 的 Cargo 版本以及相关锁文件条目。
 - `sh run release --commit` 还会签名提交、创建附注标签并打印手动推送命令。
 - `sh run release --push` 完成上述步骤，先打印推送命令，再执行推送。网络中断时只需重试已打印的命令，避免重复升版。
+
+当前 [Release 工作流](../../.github/workflows/release.yml) 仍会响应版本标签推送，其中的 Tauri 命令和 `ui/android` 路径已过时。正式推送发布标签前先迁移并验证该工作流。
 
 提交和推送模式要求工作区干净。发布前还需手动核对 `nsh.json`、Xcode 和 Gradle 中的版本与构建号。发布命令不负责上传商店。其他参数见 `sh run release --help` 和[工具命令速查](../../tools/README.md)。

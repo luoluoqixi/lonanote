@@ -196,7 +196,7 @@
 					"-framework SystemConfiguration",
 					"-framework UserNotifications",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.luoluoqixi.lonanote.nshdebug;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luoluoqixi.lonanote.dev;
 				PRODUCT_NAME = LonaNote;
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = App/Bridge.h;
