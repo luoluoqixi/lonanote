@@ -1,8 +1,14 @@
 {
+  "capabilities": [
+    "ios.linkerArgs",
+    "ios.infoPlist",
+    "ios.infoPlistStrings",
+    "ios.entitlements"
+  ],
   "managedFiles": {
-    "nsh/build.sh": "5f6bf54087423f2790d11d0acf5e30996b56dc749a8488f49f4eedc43bc7b1c5"
+    "nsh/build.sh": "e91e0fd26e24d485beb53d5f87c4ce0ced016774b7f0949a88352a114f15d678"
   },
+  "nativeProtocol": 2,
   "nshVersion": "0.9.0",
-  "templateVersion": 1,
-  "nativeProtocol": 1
+  "templateVersion": 3
 }

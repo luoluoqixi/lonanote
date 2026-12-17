@@ -2,6 +2,8 @@
 
 两个原生工程都在 [platform](../platform) 里，可以直接用 IDE 打开和修改。业务入口是 [app/src/app.rs](../app/src/app.rs)。Xcode 和 Gradle 在编译时调用同一个 Rust 工具，命令行与 IDE 共用编译步骤。桌面端仍由 NSH CLI 管理。
 
+两个工程使用模板 3、native 协议 2。请使用支持该协议的 nsh_build，运行 `sh run doctor` 确认两端均识别为自有工程。Xcode 使用共享 LonaNote Scheme，构建前准备权限输入，资源复制后再合并 NSH 配置和链接参数。Gradle 按变体准备依赖并在编译前核对指纹。升级时保留 Debug 的 `.dev` 标识和本地化资源。
+
 ## 开始开发
 
 在仓库根目录执行以下命令。已有原生工程时无需运行初始化。

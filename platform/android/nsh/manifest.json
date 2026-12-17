@@ -1,8 +1,15 @@
 {
+  "capabilities": [
+    "android.libraries",
+    "android.permissions",
+    "android.queries",
+    "android.application",
+    "android.manifestPlaceholders"
+  ],
   "managedFiles": {
-    "nsh/mobile.gradle": "83db7d2afafd9ebee756c9d15e9bc55d85fa214a3e577e6080c85950e5edf913"
+    "nsh/mobile.gradle": "10662e9499aae2f7aa084a011cca388864ddb8c25fdc61667e055ce32f56fbde"
   },
+  "nativeProtocol": 2,
   "nshVersion": "0.9.0",
-  "templateVersion": 1,
-  "nativeProtocol": 1
+  "templateVersion": 3
 }

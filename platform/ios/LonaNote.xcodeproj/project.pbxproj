@@ -73,9 +73,9 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = B1AF5769F0F8D58A313B7E61 /* Build configuration list for PBXNativeTarget "LonaNote" */;
 			buildPhases = (
+				0ACFDEA118E561D6EB84DCBE /* Resources */,
 				9B4B98740AE31B14C687575D /* 编译 NSH Rust 入口和资源 */,
 				19AB8E7B1E69758AB01AA303 /* Sources */,
-				0ACFDEA118E561D6EB84DCBE /* Resources */,
 			);
 			buildRules = (
 			);
@@ -141,12 +141,15 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
+				"$(SRCROOT)/App/Info.plist",
 			);
 			name = "编译 NSH Rust 入口和资源";
 			outputFileListPaths = (
 			);
 			outputPaths = (
 				"$(DERIVED_FILE_DIR)/NshMobile/libNshMobile.a",
+				"$(DERIVED_FILE_DIR)/NshMobile/link.rsp",
+				"$(DERIVED_FILE_DIR)/NshMobile/Info.plist",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -190,7 +193,8 @@
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/NshMobile/Info.plist";
+				CODE_SIGN_ENTITLEMENTS = "$(DERIVED_FILE_DIR)/NshMobile/App.entitlements";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -200,6 +204,7 @@
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"\"$(DERIVED_FILE_DIR)/NshMobile/libNshMobile.a\"",
+					"\"@$(DERIVED_FILE_DIR)/NshMobile/link.rsp\"",
 					"-lc++",
 					"-lz",
 					"-liconv",
@@ -239,7 +244,8 @@
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/NshMobile/Info.plist";
+				CODE_SIGN_ENTITLEMENTS = "$(DERIVED_FILE_DIR)/NshMobile/App.entitlements";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -248,6 +254,7 @@
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"\"$(DERIVED_FILE_DIR)/NshMobile/libNshMobile.a\"",
+					"\"@$(DERIVED_FILE_DIR)/NshMobile/link.rsp\"",
 					"-lc++",
 					"-lz",
 					"-liconv",

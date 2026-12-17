@@ -1,6 +1,37 @@
-// 预构建任务只生成 Rust 库、资源和与 Cargo 相同版本的 NSH Java 宿主。
-// 交给 Gradle 自己编译 Java，并让 Studio Run 和命令行走同一条构建路径。
-def repo = rootDir.parentFile.parentFile
+// 附加清单参与 AGP 的正常合并，保留用户源清单、Launcher 和 NSH provider。
+abstract class NshManifest extends DefaultTask {
+    @Input abstract Property<String> getContent()
+    @OutputFile abstract RegularFileProperty getDestination()
+
+    @TaskAction void writeManifest() {
+        destination.get().asFile.setText(content.get(), 'UTF-8')
+    }
+}
+
+// 独立 DEX 已经编译，直接加入变体的 DEX 目录集合，不进入 Java classpath。
+abstract class NshDex extends DefaultTask {
+    @InputFiles abstract ConfigurableFileCollection getSources()
+    @OutputDirectory abstract DirectoryProperty getDestination()
+
+    @TaskAction void copyDex() {
+        def dir = destination.get().asFile
+        dir.listFiles()?.findAll { it.name ==~ /classes[0-9]*\.dex/ }?.each { it.delete() }
+        sources.files.eachWithIndex { file, i ->
+            new File(dir, i == 0 ? 'classes.dex' : "classes${i + 1}.dex").bytes = file.bytes
+        }
+    }
+}
+
+def host = rootDir.parentFile.parentFile
+def repo = providers.gradleProperty("nsh.appRoot").getOrElse(host.absolutePath)
+def cargoHome = System.getenv('CARGO_HOME') ?: new File(System.getProperty('user.home'), '.cargo').path
+def exe = System.getProperty('os.name').startsWith('Windows') ? 'nsh_build.exe' : 'nsh_build'
+def explicit = System.getenv('NSH_BUILD_BIN')
+def roots = [System.getenv('CARGO_INSTALL_ROOT'), cargoHome, new File(System.getProperty('user.home'), '.cargo').path]
+def bins = roots.findAll { it }.collect { new File(it, 'bin') } + System.getenv('PATH').split(File.pathSeparator).collect { new File(it) }
+def tool = explicit ? new File(explicit) : bins.collect { new File(it, exe) }.find { it.isFile() && it.canExecute() }
+def nativeEnv = ['RUSTUP_TOOLCHAIN': 'nightly', 'PATH': new File(cargoHome, 'bin').path + File.pathSeparator + System.getenv('PATH')]
+
 androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     def variantName = variant.name
     def title = variantName.capitalize()
@@ -11,27 +42,55 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     def versionCode = variant.outputs.first().versionCode
     def ndk = androidComponents.sdkComponents.ndkDirectory
     def level = variant.minSdk.apiLevel
-    // 由宿主工程定义 Debug 和 Release 的架构，Rust 和 APK 使用相同的列表。
     def abis = android.buildTypes.getByName(variant.buildType).ndk.abiFilters.join(',')
+    def arguments = {
+        if (!tool?.isFile() || !tool.canExecute()) throw new GradleException("找不到 nsh_build，请安装或设置 NSH_BUILD_BIN")
+        [tool.absolutePath, '--project-root', repo, 'native', 'android', '--protocol', '2', '--host-root', host.absolutePath,
+         '--mode', mode, '--id', appId.get(), '--version-name', versionName.get(), '--build-number', versionCode.get().toString(),
+         '--ndk', ndk.get().asFile.absolutePath, '--min-sdk', level.toString(), '--arch', abis, '--output-dir', output.absolutePath]
+    }
+
+    // Studio 首次解析 classpath 时只做描述与解析。每次构建、每个变体独立计算一次。
+    def prepared = objects.mapProperty(String, Object)
+    prepared.set(providers.provider {
+        def probe = providers.exec {
+            workingDir repo
+            environment nativeEnv
+            commandLine arguments() + ['--prepare-only']
+            ignoreExitValue = true
+        }
+        def result = probe.result.get()
+        def diagnostics = probe.standardError.asText.get()
+        if (result.exitValue != 0) throw new GradleException("NSH 预构建失败\n" + diagnostics)
+        if (diagnostics) logger.info(diagnostics)
+        try {
+            return new groovy.json.JsonSlurper().parseText(probe.standardOutput.asText.get())
+        } catch (Exception ignored) {
+            throw new GradleException("NSH 预构建未返回合法 JSON，请检查 nsh_build 版本")
+        }
+    })
+    prepared.finalizeValueOnRead()
+    dependencies.add("${variantName}Implementation", files(prepared.map { it.libraries }))
+    variant.manifestPlaceholders.putAll(prepared.map { it.placeholders })
+    def manifest = tasks.register("generate${title}NshManifest", NshManifest) {
+        destination.set(layout.buildDirectory.file("generated/nshManifest/$variantName/AndroidManifest.xml"))
+        content.set(prepared.map { it.manifest })
+    }
+    variant.sources.manifests.addGeneratedManifestFile(manifest) { it.destination }
+    def dex = tasks.register("include${title}NshDex", NshDex) {
+        sources.from(prepared.map { it.dex })
+    }
+    // AGP 8.12 尚未公开 MultipleArtifact.DEX。与模板固定版本配套，APK 和 AAB 均在签名前消费。
+    def type = variant.getClass().classLoader.loadClass('com.android.build.gradle.internal.scope.InternalMultipleArtifactType$DEX').INSTANCE
+    variant.artifacts.use(dex).wiredWith({ it.destination }).toAppendTo(type)
+
     def rustTask = tasks.register("compile${title}Nsh", Exec) {
-        // 声明任务产物，让 Gradle 在本轮构建中重新读取 Rust 替换的文件。
-        // 由 Cargo 判断 Rust 增量，避免忽略工作区依赖或资源改动。
         outputs.dir(output)
         outputs.upToDateWhen { false }
         workingDir repo
-        environment 'RUSTUP_TOOLCHAIN', 'nightly'
+        environment nativeEnv
         doFirst {
-            def cargoHome = System.getenv('CARGO_HOME') ?: new File(System.getProperty('user.home'), '.cargo').path
-            def exe = System.getProperty('os.name').startsWith('Windows') ? 'nsh_build.exe' : 'nsh_build'
-            def explicit = System.getenv('NSH_BUILD_BIN')
-            def roots = [System.getenv('CARGO_INSTALL_ROOT'), cargoHome, new File(System.getProperty('user.home'), '.cargo').path]
-            def bins = roots.findAll { it }.collect { new File(it, 'bin') } + System.getenv('PATH').split(File.pathSeparator).collect { new File(it) }
-            def tool = explicit ? new File(explicit) : bins.collect { new File(it, exe) }.find { it.isFile() && it.canExecute() }
-            if (!tool?.isFile() || !tool.canExecute()) throw new GradleException("找不到 nsh_build，请安装或设置 NSH_BUILD_BIN ($explicit)")
-            environment 'PATH', new File(cargoHome, 'bin').path + File.pathSeparator + System.getenv('PATH')
-            commandLine tool.absolutePath, 'native', 'android', '--protocol', '1', '--mode', mode, '--id', appId.get(), '--version-name', versionName.get(),
-                '--build-number', versionCode.get().toString(), '--ndk', ndk.get().asFile.absolutePath,
-                '--min-sdk', level.toString(), '--arch', abis, '--output-dir', output.absolutePath
+            commandLine arguments() + ['--fingerprint', prepared.get().fingerprint]
         }
     }
     tasks.matching { it.name == "pre${title}Build" }.configureEach { dependsOn(rustTask) }
